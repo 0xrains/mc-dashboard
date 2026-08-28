@@ -1,0 +1,120 @@
+// =============================================================================
+// TOMODAKI SERVER Dashboard — Prisma schema
+// -----------------------------------------------------------------------------
+// Database : SQLite (development). Dirancang agar mudah dimigrasikan ke
+//            PostgreSQL (ubah `provider` ke "postgresql" & sesuaikan tipe).
+// Path     : prisma/schema.prisma
+//
+// Aturan:
+// - JSON disimpan sebagai String (SQLite tidak memiliki tipe JSON native).
+// - Nilai enum (PlayerEventType, MinecraftDimension) disimpan sebagai String
+//   dan divalidasi di service layer (mengikuti union type di @tomodaki/shared).
+// =============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// -----------------------------------------------------------------------------
+// Player — identitas seorang player
+// -----------------------------------------------------------------------------
+model Player {
+  id               String    @id @default(cuid())
+  xuid             String?   @unique // XUID Minecraft Bedrock (jika tersedia)
+  name             String
+  firstJoinedAt    DateTime?
+  lastSeenAt       DateTime?
+  online           Boolean   @default(false)
+  currentDimension String    @default("unknown") // MinecraftDimension
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  sessions PlayerSession[]
+  events   PlayerEvent[]
+  stats    PlayerStats?
+
+  @@index([name])
+}
+
+// -----------------------------------------------------------------------------
+// PlayerSession — satu sesi join/leave player
+// -----------------------------------------------------------------------------
+model PlayerSession {
+  id              String    @id @default(cuid())
+  playerId        String
+  joinedAt        DateTime
+  leftAt          DateTime?
+  playtimeSeconds Int?
+  createdAt       DateTime  @default(now())
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([playerId])
+  @@index([joinedAt])
+}
+
+// -----------------------------------------------------------------------------
+// PlayerEvent — aktivitas player (join, leave, death, kill, dsb.)
+// -----------------------------------------------------------------------------
+model PlayerEvent {
+  id             String   @id @default(cuid())
+  playerId       String
+  type           String // PlayerEventType (union type dari @tomodaki/shared)
+  dimension      String? // MinecraftDimension
+  targetPlayerId String?
+  targetName     String?
+  mobType        String?
+  cause          String?
+  metadata       String? // JSON string
+  createdAt      DateTime @default(now())
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([playerId])
+  @@index([type])
+  @@index([createdAt])
+}
+
+// -----------------------------------------------------------------------------
+// PlayerStats — statistik kumulatif player (relasi 1:1 dengan Player)
+// -----------------------------------------------------------------------------
+model PlayerStats {
+  playerId        String @id
+  playtimeSeconds Int    @default(0)
+  deaths          Int    @default(0)
+  playerKills     Int    @default(0)
+  mobKills        Int    @default(0)
+  joins           Int    @default(0)
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+}
+
+// -----------------------------------------------------------------------------
+// ServerSnapshot — telemetri server berkala (untuk grafik histori jumlah player)
+// -----------------------------------------------------------------------------
+model ServerSnapshot {
+  id            String   @id @default(cuid())
+  onlinePlayers Int      @default(0)
+  maxPlayers    Int      @default(0)
+  cpuPercent    Float?
+  memoryBytes   BigInt?
+  diskBytes     BigInt?
+  createdAt     DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+// -----------------------------------------------------------------------------
+// ProcessedEvent — idempotensi event collector (duplicate protection, TASK 17)
+// -----------------------------------------------------------------------------
+model ProcessedEvent {
+  id        String   @id // event id dari Minecraft collector
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}

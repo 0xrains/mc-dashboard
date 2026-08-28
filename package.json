@@ -1,0 +1,42 @@
+{
+  "name": "tomodaki-server-dashboard",
+  "version": "0.1.0",
+  "private": true,
+  "description": "TOMODAKI SERVER Dashboard — dashboard untuk Minecraft Bedrock Survival Server (monorepo)",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "postinstall": "npm run build -w @tomodaki/shared && prisma generate --schema prisma/schema.prisma",
+    "dev": "npm run build -w @tomodaki/shared && concurrently -n shared,api,web -c yellow,blue,green \"npm run dev -w @tomodaki/shared\" \"npm run dev -w @tomodaki/api\" \"npm run dev -w @tomodaki/web\"",
+    "build": "npm run build -w @tomodaki/shared && npm run build -w @tomodaki/api && npm run build -w @tomodaki/web",
+    "lint": "npm run lint -w @tomodaki/shared && npm run lint -w @tomodaki/api && npm run lint -w @tomodaki/web",
+    "typecheck": "npm run build -w @tomodaki/shared && npm run typecheck -w @tomodaki/api && npm run typecheck -w @tomodaki/web && npm run typecheck -w @tomodaki/shared",
+    "prisma:generate": "prisma generate --schema prisma/schema.prisma",
+    "prisma:migrate": "prisma migrate dev --schema prisma/schema.prisma",
+    "prisma:studio": "prisma studio --schema prisma/schema.prisma",
+    "db:test": "npm run db:test -w @tomodaki/api",
+    "service:test": "npm run service:test -w @tomodaki/api",
+    "socket:test": "npm run socket:test -w @tomodaki/api",
+    "pterodactyl:test": "npm run pterodactyl:test -w @tomodaki/api",
+    "minecraft:test": "npm run minecraft:test -w @tomodaki/api",
+    "collector:test": "npm run collector:test -w @tomodaki/api",
+    "events:test": "npm run events:test -w @tomodaki/api",
+    "mobkill:test": "npm run mobkill:test -w @tomodaki/api",
+    "ingestion:test": "npm run ingestion:test -w @tomodaki/api",
+    "api:test": "npm run api:test -w @tomodaki/api",
+    "seed": "npm run seed -w @tomodaki/api",
+    "reliability:test": "npm run reliability:test -w @tomodaki/api",
+    "security:test": "npm run security:test -w @tomodaki/api"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "devDependencies": {
+    "concurrently": "^9.0.0",
+    "eslint": "^9.9.0",
+    "typescript": "^5.5.4",
+    "typescript-eslint": "^8.3.0"
+  }
+}
