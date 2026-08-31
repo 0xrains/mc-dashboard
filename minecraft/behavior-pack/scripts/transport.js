@@ -1,83 +1,50 @@
-// =====================================================================
-// TOMODAKI Event Collector — transport event ke backend
+﻿// =====================================================================
+// TOMODAKI Event Collector - transport event ke backend
 //
-// Strategi komunikasi (didokumentasikan sesuai TASK 18):
-//   1. HTTP POST via @minecraft/server-net  — jika tersedia & diaktifkan
-//   2. Fallback console JSON bridge         — paling stabil di BDS
+// Mode: CONSOLE JSON BRIDGE SAJA.
 //
-// Catatan: @minecraft/server-net sering TIDAK diaktifkan di BDS,
-// sehingga transport HTTP dipakai best-effort. Console bridge selalu
-// aktif sebagai cadangan.
+// @minecraft/server-net DIHAPUS (masih beta & belum tersedia di BDS
+// rilis saat ini). Semua event dikirim sebagai satu baris JSON dengan
+// prefix `TOMODAKI_EVENT` ke console BDS. Proses eksternal
+// (minecraft/companion/) membaca baris tersebut dan meneruskannya ke
+// backend dashboard.
+//
+// Format baris: TOMODAKI_EVENT {"id":"...","type":"join","player":{...},...}
 // =====================================================================
 
-// ---------------------------------------------------------------------------
-// KONFIGURASI — WAJIB diisi sebelum deploy ke BDS
-// ---------------------------------------------------------------------------
+// Prefix yang dicari oleh Companion process (minecraft/companion/index.js).
+export const CONSOLE_PREFIX = "TOMODAKI_EVENT";
 
-// URL endpoint backend dashboard. HARUS reachable dari server BDS.
-// - Jika API berjalan di mesin SAMA dengan BDS: http://localhost:3001/api/minecraft/events
-// - Jika API di mesin lain (PC lokal / VPS terpisah): pakai IP publik / domain
-//   Contoh (ngrok dev): https://xxxx-xxx-xxx-xxx-xxx.ngrok-free.app/api/minecraft/events
-//   Contoh (production): https://api.rains.my.id/api/minecraft/events
-const BACKEND_URL = "http://localhost:3001/api/minecraft/events";
+let initialized = false;
 
-// Secret autentikasi. WAJIB sama dengan MINECRAFT_EVENT_SECRET di .env backend.
-// JANGAN commit secret asli ke repository — setel sebelum deploy.
-const BACKEND_SECRET = "965e90f092aff9e89d7a9f6582c43a5697bb0a1e8a1b08c3cbb7bae0ea23c163";
-
-let httpModule = null;
-
+/**
+ * Inisialisasi transport. Dalam mode console bridge tidak ada setup
+ * tambahan; fungsi disediakan agar API sama dengan main.js (await).
+ */
 export async function initializeTransport() {
-  try {
-    httpModule = await import("@minecraft/server-net");
-    console.log("[TOMODAKI] Transport HTTP tersedia (@minecraft/server-net)");
-  } catch {
-    httpModule = null;
-    console.log(
-      "[TOMODAKI] Transport HTTP tidak tersedia — memakai console JSON bridge",
-    );
-  }
+  initialized = true;
+  console.log("[TOMODAKI] Transport: console JSON bridge (HTTP nonaktif)");
+  return "console";
 }
 
 /**
- * Kirim event ke backend.
- * Jika HTTP berhasil → selesai. Jika gagal/tidak tersedia → console bridge.
+ * Kirim event ke backend: selalu output ke console BDS dengan prefix
+ * `TOMODAKI_EVENT` agar dibaca oleh Companion process.
  */
 export async function sendEvent(event) {
-  if (httpModule !== null) {
-    const ok = await sendHttp(event);
-    if (ok) return;
+  let json;
+  try {
+    json = JSON.stringify(event);
+  } catch (error) {
+    console.error(`[TOMODAKI] Gagal serialize event: ${String(error?.message ?? error)}`);
+    return;
   }
-
-  // Fallback: JSON line di console (prefix khusus untuk diparsing).
-  console.log(`TOMODAKI_EVENT ${JSON.stringify(event)}`);
+  console.log(`${CONSOLE_PREFIX} ${json}`);
 }
 
-async function sendHttp(event) {
-  if (!BACKEND_URL) return false;
-
-  try {
-    const { httpRequest, HttpRequest, HttpRequestMethod, HttpHeader } =
-      httpModule;
-
-    const request = new HttpRequest(BACKEND_URL);
-    request.method = HttpRequestMethod.Post;
-    request.headers = [new HttpHeader("Content-Type", "application/json")];
-    if (BACKEND_SECRET) {
-      request.headers.push(new HttpHeader("X-Event-Secret", BACKEND_SECRET));
-    }
-    request.body = JSON.stringify(event);
-
-    const response = await httpRequest(request);
-    const ok = response.status >= 200 && response.status < 300;
-    if (!ok) {
-      console.warn(
-        `[TOMODAKI] HTTP transport: status ${response.status} (${response.body ?? ""})`,
-      );
-    }
-    return ok;
-  } catch (error) {
-    console.warn(`[TOMODAKI] HTTP transport gagal: ${error?.message ?? error}`);
-    return false;
-  }
+/**
+ * Status transport - untuk debugging dari main.js.
+ */
+export function getTransportStatus() {
+  return { initialized, mode: "console", httpAvailable: false };
 }

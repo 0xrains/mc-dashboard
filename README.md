@@ -2,24 +2,24 @@
 
 Dashboard untuk **TOMODAKI SERVER** — Minecraft Bedrock Survival Server yang berjalan di VPS.
 
-> **Status: PHASE 1 selesai** — monorepo + shared types.
-> Fitur server (Pterodactyl, Minecraft ping, Behavior Pack, database, dashboard lengkap)
-> akan ditambahkan pada fase berikutnya sesuai `TASK.md`.
+> **Status**: Frontend (React + Vite) & Backend (Node.js/Express, plain JS) dipisah dalam satu repo.
+> Backend berjalan langsung tanpa build. Fitur server (Pterodactyl, Minecraft ping, Behavior Pack),
+> database, realtime, dan dashboard sudah lengkap.
 
-## Struktur Monorepo
+## Struktur Project (Frontend & Backend Terpisah)
 
 ```text
 .
-├── apps/
-│   ├── web/            # Frontend React + Vite + TypeScript
-│   └── api/            # Backend Node.js + Express + TypeScript
-├── packages/
-│   └── shared/         # Tipe & interface bersama frontend & backend (@tomodaki/shared)
-├── minecraft/
-│   └── behavior-pack/  # Behavior Pack Bedrock (dibangun pada PHASE 6)
-├── prisma/             # Prisma schema & migration (dibangun pada PHASE 2)
-├── package.json        # npm workspaces + root scripts
-└── tsconfig.base.json  # base TypeScript config (strict)
+├── backend/            # Backend Node.js + Express (plain JS — jalan langsung, tanpa build)
+│   ├── src/            # config, controllers, routes, middleware, socket, services, lib, utils
+│   ├── prisma/         # Prisma schema, migrations, dev.db
+│   └── package.json
+├── frontend/           # Frontend React + Vite + TypeScript (build normal)
+│   ├── src/            # app + src/types/shared.ts (tipe bersama)
+│   └── package.json
+├── minecraft/          # Behavior Pack Bedrock + Companion (VPS B)
+├── package.json        # script helper (dev:backend / dev:frontend)
+└── README.md
 ```
 
 ## Persyaratan
@@ -30,57 +30,57 @@ Dashboard untuk **TOMODAKI SERVER** — Minecraft Bedrock Survival Server yang b
 ## Setup & Menjalankan
 
 ```bash
-npm install        # install semua workspace + build @tomodaki/shared (postinstall)
-npm run dev        # jalankan shared (watch) + api (3001) + web (5173)
+# Backend (terminal 1)
+cd backend
+npm install        # install deps + prisma generate (otomatis)
+npm run dev        # atau: node --watch src/index.js   → port 3001
+
+# Frontend (terminal 2)
+cd ../frontend
+npm install
+npm run dev        # Vite → http://localhost:5173
 ```
 
-- Frontend: <http://localhost:5173>
-- Backend API: <http://localhost:3001>
-
-> Catatan: `@tomodaki/shared` harus ter-build terlebih dahulu agar tipe ter-resolve.
-> Root scripts (`dev`, `build`, `typecheck`) sudah menangani urutan ini otomatis.
+- Frontend dev memakai proxy `/api` & `/socket.io` → `http://localhost:3001`.
+- Backend juga bisa dijalankan langsung: `node backend/src/index.js` (restart saat source berubah).
 
 ## Script Tersedia
 
 | Script | Fungsi |
 |---|---|
-| `npm run dev` | Menjalankan shared (watch) + API + Web dalam mode development |
-| `npm run build` | Build `shared` → `api` → `web` |
-| `npm run lint` | ESLint pada seluruh workspace |
-| `npm run typecheck` | TypeScript typecheck pada seluruh workspace |
+| `npm run dev:backend` | Jalankan backend (Node, port 3001) |
+| `npm run dev:frontend` | Jalankan frontend (Vite, port 5173) |
+| `npm run dev` | Jalankan backend + frontend sekaligus (concurrently) |
+| `npm run start:backend` | Jalankan backend (produksi) |
+| `npm run build:frontend` | Build frontend → `frontend/dist` |
 
 ## Environment
 
-- **Backend (root):** salin `.env.example` menjadi `.env` — dibaca oleh `apps/api` dan Prisma CLI.
-- **Frontend:** salin `apps/web/.env.example` menjadi `apps/web/.env` (dipakai mulai fase integrasi API).
+- **Backend (`backend/.env`):** salin `backend/.env.example` → `backend/.env` — dibaca oleh server & Prisma CLI (`DATABASE_URL`, `CORS_ORIGIN`, secret, dst.).
+- **Frontend (`frontend/.env`):** salin `frontend/.env.example` → `frontend/.env`. Isi `VITE_API_URL` untuk menunjuk backend (kosongkan jika memakai proxy same-origin).
 - Jangan pernah commit file `.env`.
 
 ## Database (SQLite + Prisma)
 
-- Skema database: `prisma/schema.prisma`
-- Jalankan migrasi pertama (sudah dilakukan): `npm run prisma:migrate -- --name init`
-- Migration baru: `npm run prisma:migrate -- --name <nama>`
-- Generate client: `npm run prisma:generate` (juga berjalan otomatis saat `npm install`)
-- Uji CRUD database: `npm run db:test`
-- Uji service layer (transaksi + statistik): `npm run service:test`
-- Visualisasi data: `npm run prisma:studio`
-
-Database SQLite lokal tersimpan di `prisma/dev.db` (tidak di-commit).
+- Skema database: `backend/prisma/schema.prisma`
+- Jalankan migrasi: `cd backend && npx prisma migrate dev --name <nama>`
+- Generate client: `cd backend && npx prisma generate` (juga otomatis saat `npm install`)
+- SQLite lokal: `backend/prisma/dev.db` (tidak di-commit).
 
 ### Service Layer (Backend)
 
-Semua logika database berada di `apps/api/src/services/` — **tidak ada query Prisma langsung di route**:
+Semua logika database berada di `backend/src/services/` — **tidak ada query Prisma langsung di route**:
 
 - `playerService` — findOrCreatePlayer, setOnline/Offline, updateDimension
 - `sessionService` — start/finish session + kalkulasi playtime
 - `eventService` — createPlayerEvent, getRecentActivity
 - `statsService` — increment (atomic), getPlayerStats, getLeaderboard
 - `serverSnapshotService` — snapshot & history
-- `composite.ts` — handler transaksional (join/leave/death/kill/spawn/dimension) memakai `prisma.$transaction`
+- `composite.js` — handler transaksional (join/leave/death/kill/spawn/dimension) memakai `prisma.$transaction`
 
 ### API & Realtime (PHASE 3)
 
-Struktur backend production-ready di `apps/api/src/` (`config`, `controllers`, `routes`,
+Struktur backend production-ready di `backend/src/` (`config`, `controllers`, `routes`,
 `middleware`, `socket`, `services`, `lib`, `utils`):
 
 - `GET /api/health` → `{ "status": "ok" }`
@@ -105,7 +105,7 @@ Struktur backend production-ready di `apps/api/src/` (`config`, `controllers`, `
 
 ## Frontend (PHASE 9)
 
-Struktur `apps/web/src/`:
+Struktur `frontend/src/`:
 
 - **Layout** — `AppLayout` (Navbar + Outlet) + `Navbar` (responsive, 4 nav, LIVE indicator)
 - **Pages** — `OverviewPage`, `PlayersPage`, `ActivityPage`, `StatisticsPage` (router `/`, `/players`, `/activity`, `/statistics`)
@@ -162,8 +162,7 @@ Dokumentasi instalasi ke Bedrock Dedicated Server: **`minecraft/behavior-pack/RE
 
 ## Workspace
 
-- `@tomodaki/shared` — tipe bersama yang diimpor oleh frontend & backend.
-- `@tomodaki/api` — backend Express.
-- `@tomodaki/web` — frontend React + Vite.
+- `backend/` — backend Express (plain JS, jalan langsung).
+- `frontend/` — frontend React + Vite (tipe bersama di `frontend/src/types/shared.ts`).
 
 Dokumentasi lengkap (deployment, behavior pack, Pterodactyl, dll) menyusul di `TASK.md` fase berikutnya.

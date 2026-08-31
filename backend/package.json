@@ -1,0 +1,41 @@
+{
+  "name": "@tomodaki/backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "postinstall": "prisma generate --schema prisma/schema.prisma",
+    "dev": "node --watch src/index.js",
+    "start": "node src/index.js",
+    "lint": "eslint src",
+    "db:test": "node src/scripts/db-test.js",
+    "service:test": "node src/scripts/services-test.js",
+    "socket:test": "node src/scripts/socket-test.js",
+    "pterodactyl:test": "node src/scripts/pterodactyl-test.js",
+    "minecraft:test": "node src/scripts/minecraft-ping-test.js",
+    "collector:test": "node src/scripts/collector-test.js",
+    "events:test": "node src/scripts/events-test.js",
+    "mobkill:test": "node src/scripts/mobkill-test.js",
+    "ingestion:test": "node src/scripts/ingestion-test.js",
+    "api:test": "node src/scripts/api-test.js",
+    "seed": "node src/scripts/seed.js",
+    "reliability:test": "node src/scripts/reliability-test.js",
+    "security:test": "node src/scripts/security-test.js"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.0.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "helmet": "^7.1.0",
+    "socket.io": "^4.7.5",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "eslint": "^9.9.0",
+    "prisma": "^6.0.0",
+    "socket.io-client": "^4.7.5",
+    "typescript-eslint": "^8.3.0"
+  }
+}

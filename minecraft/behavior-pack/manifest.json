@@ -4,8 +4,16 @@
     "name": "TOMODAKI Event Collector",
     "description": "Mengumpulkan event player (join, leave, spawn, respawn, dll) untuk TOMODAKI SERVER Dashboard. Tidak mengubah gameplay.",
     "uuid": "2f4a8c10-5d3b-4b6e-9f2a-7c1d8e9b0a3f",
-    "version": [1, 0, 0],
-    "min_engine_version": [1, 20, 0]
+    "version": [
+      1,
+      0,
+      0
+    ],
+    "min_engine_version": [
+      1,
+      20,
+      0
+    ]
   },
   "modules": [
     {
@@ -13,7 +21,11 @@
       "language": "javascript",
       "uuid": "3e5b9d21-6e4c-4c7f-9b3a-8d2e9f0b1c40",
       "entry": "scripts/main.js",
-      "version": [1, 0, 0]
+      "version": [
+        1,
+        0,
+        0
+      ]
     }
   ],
   "dependencies": [

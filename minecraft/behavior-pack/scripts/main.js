@@ -11,7 +11,7 @@ import { initializeTransport, sendEvent } from "./transport.js";
 // Behavior Pack ini TIDAK mengubah gameplay; hanya event collector.
 // =====================================================================
 
-console.log("[TOMODAKI] TOMODAKI event collector dimulai (versi 1.1.0)");
+console.log("[TOMODAKI] TOMODAKI event collector dimulai (versi 1.2.0)");
 initializeTransport();
 
 // ---------------------------------------------------------------------------
@@ -20,6 +20,23 @@ initializeTransport();
 
 function isPlayer(entity) {
   return entity && entity.typeId === "minecraft:player";
+}
+
+// Identitas player di-cache per playerId agar event leave tetap bisa
+// dikirim meski entity sudah tidak bisa di-resolve (setelah keluar).
+const playerIdentity = new Map();
+
+// playerJoin/playerLeave di @minecraft/server modern menyediakan
+// `event.playerId` (string), bukan `event.player`. Resolve via world.getEntity.
+function resolvePlayer(event) {
+  const playerId = event.playerId ?? event.player?.id;
+  return event.player ?? (playerId ? world.getEntity(playerId) : null);
+}
+
+function rememberPlayer(player) {
+  if (!player) return;
+  const key = String(player.id ?? player.xuid ?? "");
+  if (key) playerIdentity.set(key, getPlayerIdentity(player));
 }
 
 /**
@@ -62,20 +79,31 @@ function getDeathInfo(event) {
 // TASK 11 — Player Join
 // ---------------------------------------------------------------------------
 world.afterEvents.playerJoin.subscribe((event) => {
-  const player = event.player;
-  const payload = buildEvent("join", player);
-  sendEvent(payload);
-  console.log(`[TOMODAKI] join: ${player.name}`);
+  const playerId = event.playerId ?? event.player?.id;
+  // Defer satu tick agar entity player sudah benar-benar ada di world
+  system.run(() => {
+    const player = event.player ?? (playerId ? world.getEntity(playerId) : null);
+    if (!player) return;
+    rememberPlayer(player);
+    sendEvent(buildEvent("join", player));
+    console.log(`[TOMODAKI] join: ${player.name}`);
+  });
 });
 
 // ---------------------------------------------------------------------------
 // TASK 11 — Player Leave
 // ---------------------------------------------------------------------------
 world.afterEvents.playerLeave.subscribe((event) => {
-  const player = event.player;
-  const payload = buildEvent("leave", player);
-  sendEvent(payload);
-  console.log(`[TOMODAKI] leave: ${player.name}`);
+  const playerId = event.playerId ?? event.player?.id;
+  const player = resolvePlayer(event);
+  const ident = player
+    ? getPlayerIdentity(player)
+    : playerId
+      ? playerIdentity.get(String(playerId))
+      : null;
+  if (!ident) return;
+  sendEvent(buildEvent("leave", { id: player?.id ?? playerId, ...ident }));
+  console.log(`[TOMODAKI] leave: ${ident.name}`);
 });
 
 // ---------------------------------------------------------------------------
@@ -138,15 +166,20 @@ for (const player of world.getAllPlayers()) {
 
 // Update dimensi saat spawn / join
 world.afterEvents.playerSpawn.subscribe((event) => {
-  watchDimension(event.player);
+  if (event.player) watchDimension(event.player);
 });
 world.afterEvents.playerJoin.subscribe((event) => {
-  watchDimension(event.player);
+  const player = resolvePlayer(event);
+  if (player) watchDimension(player);
 });
 
 // Bersihkan saat leave
 world.afterEvents.playerLeave.subscribe((event) => {
-  playerDimensions.delete(String(event.player.id));
+  const playerId = event.playerId ?? event.player?.id;
+  if (playerId) {
+    playerDimensions.delete(String(playerId));
+    playerIdentity.delete(String(playerId));
+  }
 });
 
 // Polling berkala sebagai jaring pengaman

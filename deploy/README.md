@@ -28,14 +28,13 @@ VPS B (Minecraft)
 
 ```bash
 # Salin project ke VPS A (git clone / rsync, JANGAN sertakan node_modules & .env)
-cd /www/wwwroot/tomodaki
+cd /www/wwwroot/tomodaki/backend
 
-npm ci
-npm run prisma:migrate -- --name init   # hanya jika DB baru
-npm run build                            # shared + api + web
+npm ci                                  # install + prisma generate (postinstall)
+npx prisma migrate deploy               # hanya jika ada migrasi baru / DB baru
 ```
 
-> `npm ci` menjalankan postinstall (build shared + prisma generate) otomatis.
+> `npm ci` menjalankan `postinstall` (prisma generate) otomatis. Backend plain JS — **tidak perlu build**.
 
 ## Langkah 2 — Konfigurasi `.env` produksi (VPS A)
 
@@ -78,14 +77,14 @@ Frontend dan API di-serve dari domain yang sama (via Nginx), jadi gunakan
 relative URL (tanpa `VITE_API_URL`):
 
 ```bash
-cd apps/web
+cd /www/wwwroot/tomodaki/frontend
 rm -f .env                       # hapus .env dev (agar VITE_API_URL kosong)
-cd ../..
-npm run build -w @tomodaki/web   # atau npm run build (semua)
+npm ci
+npm run build                    # build frontend → frontend/dist
 ```
 
 > Jika ingin frontend memanggil API absolut, set `VITE_API_URL=https://tomodaki.example.com`
-> di `apps/web/.env` sebelum build.
+> di `frontend/.env` sebelum build.
 
 ## Langkah 4 — Jalankan backend dengan PM2
 
@@ -93,9 +92,12 @@ npm run build -w @tomodaki/web   # atau npm run build (semua)
 cd /www/wwwroot/tomodaki
 
 # PM2 (pastikan Node dari aaPanel aktif)
-pm2 start apps/api/dist/index.js --name tomodaki-api --cwd /www/wwwroot/tomodaki
+# Backend plain JS — jalan langsung dari source (tidak perlu build).
+pm2 start /www/wwwroot/tomodaki/backend/src/index.js --name tomodaki-api --cwd /www/wwwroot/tomodaki/backend
 pm2 save
 pm2 startup                      # auto-restart saat reboot
+# Saat source backend diubah, cukup restart: pm2 restart tomodaki-api
+# (atau pakai watch: pm2 start .../backend/src/index.js --name tomodaki-api --watch)
 ```
 
 Cek: `pm2 logs tomodaki-api` → muncul log `TOMODAKI Dashboard API berjalan`.

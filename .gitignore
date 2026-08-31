@@ -31,5 +31,5 @@ Thumbs.db
 *.local
 
 # Database (SQLite lokal)
-prisma/*.db
-prisma/*.db-journal
+backend/prisma/*.db
+backend/prisma/*.db-journal

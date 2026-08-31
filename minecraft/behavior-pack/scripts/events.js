@@ -16,12 +16,15 @@ let sequence = 0;
  * selama identifier stabil (XUID) tersedia.
  */
 export function getPlayerIdentity(player) {
+  if (!player) return { name: undefined, xuid: null };
+
+  // Stringify agar menerima xuid bertipe number maupun string.
+  // TIDAK memakai player.id sebagai XUID — di BDS id adalah ID runtime,
+  // bukan identitas stabil (bisa berbeda tiap sesi).
   const xuid =
-    typeof player.xuid === "string" && player.xuid
-      ? player.xuid
-      : typeof player.id === "string" && player.id
-        ? player.id
-        : null;
+    player.xuid != null && String(player.xuid) !== ""
+      ? String(player.xuid)
+      : null;
 
   return { name: player.name, xuid };
 }
