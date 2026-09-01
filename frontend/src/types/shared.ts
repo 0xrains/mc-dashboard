@@ -22,7 +22,9 @@ export type PlayerEventType =
   | "death"
   | "player_kill"
   | "mob_kill"
-  | "dimension_change";
+  | "dimension_change"
+  | "xp_update"
+  | "item_collect";
 
 /** Metrik yang didukung leaderboard (whitelist aman untuk sorting). */
 export type LeaderboardMetric =
@@ -30,7 +32,15 @@ export type LeaderboardMetric =
   | "deaths"
   | "playerKills"
   | "mobKills"
-  | "joins";
+  | "joins"
+  | "level"
+  | "ironIngot"
+  | "goldIngot"
+  | "diamond"
+  | "emerald";
+
+/** Role player di server (bisa dari permissions.json, string bebas). */
+export type PlayerRole = string;
 
 /** State server Minecraft yang di-normalisasi. */
 export type ServerState = "online" | "offline" | "starting" | "stopping" | "unknown";
@@ -101,6 +111,10 @@ export interface OnlinePlayer {
   dimension: MinecraftDimension;
   /** Waktu join sesi terakhir (ISO 8601). */
   joinedAt: string | null;
+  /** Waktu mulai sesi aktif (ISO 8601) — untuk playtime live. */
+  sessionStartedAt?: string | null;
+  /** Playtime terakumulasi (detik) — untuk playtime live. */
+  playtimeSeconds?: number;
 }
 
 /**
@@ -111,12 +125,15 @@ export interface PlayerProfile {
   id: string;
   name: string;
   xuid: string | null;
+  role: PlayerRole;
   online: boolean;
   currentDimension: MinecraftDimension;
   firstJoinedAt: string | null;
   lastSeenAt: string | null;
   createdAt: string;
   updatedAt: string;
+  /** Waktu mulai sesi aktif (ISO 8601) saat player online — untuk playtime live. */
+  sessionStartedAt: string | null;
   stats?: PlayerStats;
 }
 
@@ -127,6 +144,12 @@ export interface PlayerStats {
   playerKills: number;
   mobKills: number;
   joins: number;
+  level: number;
+  xpProgress: number;
+  ironIngot: number;
+  goldIngot: number;
+  diamond: number;
+  emerald: number;
 }
 
 /** Satu sesi join–leave seorang player. */
@@ -168,6 +191,8 @@ export interface LeaderboardEntry {
   rank: number;
   metric: LeaderboardMetric;
   value: number;
+  /** Waktu mulai sesi aktif (ISO 8601) — playtime live. */
+  sessionStartedAt: string | null;
 }
 
 /** Satu titik histori jumlah player online (berasal dari ServerSnapshot). */
@@ -256,4 +281,10 @@ export interface MinecraftCollectorEvent {
   /** dimension_change: dari → ke. */
   fromDimension?: string | null;
   toDimension?: string | null;
+  /** xp_update: level & progres XP player (0-100). */
+  level?: number;
+  xpProgress?: number;
+  /** item_collect: key item ternormalisasi & jumlah yang didapat. */
+  itemStatKey?: string;
+  count?: number;
 }

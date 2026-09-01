@@ -2,18 +2,27 @@ import { AppError } from "../lib/app-error.js";
 // ---------------------------------------------------------------------------
 // findOrCreatePlayer
 // ---------------------------------------------------------------------------
-export async function findOrCreatePlayer(client, xuid, name) {
+export async function findOrCreatePlayer(client, xuid, name, role) {
     // Cari berdasarkan XUID (identitas stabil)
     if (xuid) {
         const existing = await client.player.findUnique({ where: { xuid } });
-        if (existing)
+        if (existing) {
+            // Update role jika diberikan dan berbeda
+            if (role && role !== existing.role) {
+                return client.player.update({
+                    where: { id: existing.id },
+                    data: { role },
+                });
+            }
             return existing;
+        }
     }
     // Belum ada → buat player baru
     return client.player.create({
         data: {
             xuid,
             name,
+            role: role ?? "Member",
             online: true,
             firstJoinedAt: new Date(),
             lastSeenAt: new Date(),
@@ -54,7 +63,10 @@ export async function updatePlayerDimension(client, playerId, dimension) {
 export async function getPlayerById(client, playerId) {
     const player = await client.player.findUnique({
         where: { id: playerId },
-        include: { stats: true },
+        include: {
+            stats: true,
+            sessions: { where: { leftAt: null }, orderBy: { joinedAt: "desc" }, take: 1 },
+        },
     });
     if (!player) {
         throw new AppError(404, "PLAYER_NOT_FOUND", "Player tidak ditemukan");
@@ -67,7 +79,10 @@ export async function getPlayerById(client, playerId) {
 export async function getPlayerByXuid(client, xuid) {
     const player = await client.player.findUnique({
         where: { xuid },
-        include: { stats: true },
+        include: {
+            stats: true,
+            sessions: { where: { leftAt: null }, orderBy: { joinedAt: "desc" }, take: 1 },
+        },
     });
     if (!player) {
         throw new AppError(404, "PLAYER_NOT_FOUND", "Player tidak ditemukan");
@@ -89,7 +104,10 @@ export async function listPlayers(client, options = {}) {
         orderBy: buildPlayerOrderBy(sort, order),
         skip: (page - 1) * pageSize,
         take: pageSize,
-        include: { stats: true },
+        include: {
+            stats: true,
+            sessions: { where: { leftAt: null }, orderBy: { joinedAt: "desc" }, take: 1 },
+        },
     });
     return {
         items,
@@ -107,6 +125,8 @@ function buildPlayerOrderBy(sort, order) {
             return [{ firstJoinedAt: order }];
         case "playtime":
             return [{ stats: { playtimeSeconds: order } }];
+        case "level":
+            return [{ stats: { level: order } }];
         case "lastSeenAt":
         default:
             return [{ lastSeenAt: order }];
@@ -116,7 +136,7 @@ function buildPlayerOrderBy(sort, order) {
 // listOnlinePlayers — player yang sedang online
 // ---------------------------------------------------------------------------
 export async function listOnlinePlayers(client, limit = 100) {
-    return client.player.findMany({
+    const players = await client.player.findMany({
         where: { online: true },
         orderBy: { name: "asc" },
         take: limit,
@@ -125,8 +145,25 @@ export async function listOnlinePlayers(client, limit = 100) {
             name: true,
             currentDimension: true,
             lastSeenAt: true,
+            stats: { select: { playtimeSeconds: true } },
         },
     });
+    // Ambil sesi aktif untuk playtime live
+    const ids = players.map((p) => p.id);
+    const activeSessions = new Map();
+    if (ids.length > 0) {
+        const sessions = await client.playerSession.findMany({
+            where: { playerId: { in: ids }, leftAt: null },
+            select: { playerId: true, joinedAt: true },
+        });
+        for (const s of sessions) {
+            activeSessions.set(s.playerId, s.joinedAt);
+        }
+    }
+    return players.map((p) => ({
+        ...p,
+        sessionStartedAt: activeSessions.get(p.id)?.toISOString() ?? null,
+    }));
 }
 // ---------------------------------------------------------------------------
 // listRecentPlayers — player terakhir aktif
@@ -135,7 +172,10 @@ export async function listRecentPlayers(client, limit = 10) {
     return client.player.findMany({
         orderBy: { lastSeenAt: "desc" },
         take: limit,
-        include: { stats: true },
+        include: {
+            stats: true,
+            sessions: { where: { leftAt: null }, orderBy: { joinedAt: "desc" }, take: 1 },
+        },
     });
 }
 //# sourceMappingURL=playerService.js.map

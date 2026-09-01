@@ -1,9 +1,14 @@
 import { Link } from "react-router-dom";
 import type { PlayerProfile } from "@shared";
-import { DIMENSION_LABELS } from "../../lib/constants";
-import { formatDate, formatDuration } from "../../lib/format";
+import { DIMENSION_LABELS, ROLE_META, DEFAULT_ROLE_META } from "../../lib/constants";
+import { formatDate } from "../../lib/format";
+import { LivePlaytime } from "../ui/LivePlaytime";
 
 export function PlayerCard({ player }: { player: PlayerProfile }) {
+  const roleMeta = ROLE_META[player.role] ?? {
+    label: player.role ?? "Member",
+    color: DEFAULT_ROLE_META.color,
+  };
   return (
     <Link
       to={`/players/${player.id}`}
@@ -27,6 +32,17 @@ export function PlayerCard({ player }: { player: PlayerProfile }) {
         </span>
       </div>
 
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <span
+          className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${roleMeta.color}`}
+        >
+          {roleMeta.label}
+        </span>
+        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">
+          ⭐ Lv.{player.stats?.level ?? 0}
+        </span>
+      </div>
+
       <dl className="mt-3 space-y-1 text-sm">
         <div className="flex justify-between">
           <dt className="text-slate-500">Dimension</dt>
@@ -37,7 +53,7 @@ export function PlayerCard({ player }: { player: PlayerProfile }) {
         <div className="flex justify-between">
           <dt className="text-slate-500">Playtime</dt>
           <dd className="text-slate-300">
-            {formatDuration(player.stats?.playtimeSeconds ?? null)}
+            <LivePlaytime seconds={player.stats?.playtimeSeconds} sessionStartedAt={player.sessionStartedAt} />
           </dd>
         </div>
         <div className="flex justify-between">

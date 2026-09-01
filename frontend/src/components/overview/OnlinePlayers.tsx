@@ -4,6 +4,7 @@ import type { OnlinePlayer } from "@shared";
 import { apiClient } from "../../lib/apiClient";
 import { queryKeys } from "../../lib/queryKeys";
 import { DIMENSION_LABELS } from "../../lib/constants";
+import { LivePlaytime } from "../ui/LivePlaytime";
 import { Spinner } from "../ui/Spinner";
 import { ErrorState } from "../ui/ErrorState";
 import { EmptyState } from "../ui/EmptyState";
@@ -37,8 +38,14 @@ export default function OnlinePlayers() {
                   <span className="h-2 w-2 rounded-full bg-emerald-400" />
                   <span className="font-medium text-slate-200">{p.name}</span>
                 </span>
-                <span className="text-sm text-slate-400">
-                  {DIMENSION_LABELS[p.dimension] ?? p.dimension}
+                <span className="flex items-center gap-3 text-sm text-slate-400">
+                  <span>{DIMENSION_LABELS[p.dimension] ?? p.dimension}</span>
+                  <span className="tabular-nums text-emerald-400/90">
+                    <LivePlaytime
+                      seconds={p.playtimeSeconds}
+                      sessionStartedAt={p.sessionStartedAt}
+                    />
+                  </span>
                 </span>
               </Link>
             </li>

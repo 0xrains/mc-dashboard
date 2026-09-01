@@ -2,16 +2,16 @@
   "format_version": 2,
   "header": {
     "name": "TOMODAKI Event Collector",
-    "description": "Mengumpulkan event player (join, leave, spawn, respawn, dll) untuk TOMODAKI SERVER Dashboard. Tidak mengubah gameplay.",
+    "description": "Mengumpulkan event player (join, leave, spawn, respawn, XP, item pickup, dll) untuk TOMODAKI SERVER Dashboard. Tidak mengubah gameplay.",
     "uuid": "2f4a8c10-5d3b-4b6e-9f2a-7c1d8e9b0a3f",
     "version": [
       1,
-      0,
+      2,
       0
     ],
     "min_engine_version": [
       1,
-      20,
+      21,
       0
     ]
   },
@@ -31,7 +31,7 @@
   "dependencies": [
     {
       "module_name": "@minecraft/server",
-      "version": "1.8.0"
+      "version": "2.9.0"
     }
   ]
 }

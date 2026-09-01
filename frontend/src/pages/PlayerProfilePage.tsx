@@ -3,14 +3,23 @@ import { Link, useParams } from "react-router-dom";
 import type { ActivityEvent, PlayerProfile } from "@shared";
 import { apiClient, ApiError } from "../lib/apiClient";
 import { queryKeys } from "../lib/queryKeys";
-import { DIMENSION_LABELS, EVENT_META } from "../lib/constants";
+import { DEFAULT_ROLE_META, DIMENSION_LABELS, EVENT_META, ITEM_LABELS, ROLE_META } from "../lib/constants";
 import { formatActivityMessage } from "../lib/activity";
 import { formatDate, formatDuration, formatTime } from "../lib/format";
+import { useLivePlaytime } from "../hooks/useLivePlaytime";
 import { Spinner } from "../components/ui/Spinner";
 import { ErrorState } from "../components/ui/ErrorState";
 import { EmptyState } from "../components/ui/EmptyState";
 import { NotFound } from "../components/ui/NotFound";
 import { StatItem } from "../components/players/StatItem";
+
+/** Ikon sederhana per item terlacak (fallback emoji jika tidak ada sprite). */
+const ITEM_ICONS: Record<string, string> = {
+  iron_ingot: "⛏️",
+  gold_ingot: "🪙",
+  diamond: "💎",
+  emerald: "🟢",
+};
 
 export default function PlayerProfilePage() {
   const { id } = useParams();
@@ -29,6 +38,12 @@ export default function PlayerProfilePage() {
     enabled: Boolean(playerId) && profileQuery.isSuccess,
   });
 
+  // Playtime live (Rules of Hooks — dipanggil di top-level)
+  const playtimeSeconds = useLivePlaytime(
+    profileQuery.data?.stats?.playtimeSeconds,
+    profileQuery.data?.sessionStartedAt,
+  );
+
   if (!playerId) return <NotFound />;
   if (profileQuery.isLoading) return <Spinner />;
   if (profileQuery.isError) {
@@ -42,6 +57,22 @@ export default function PlayerProfilePage() {
   if (!player) return null;
 
   const stats = player.stats;
+  const roleMeta = ROLE_META[player.role] ?? {
+    label: player.role ?? "Member",
+    color: DEFAULT_ROLE_META.color,
+  };
+
+  // Days Played = total playtime / 86400 (bulatkan ke 1 desimal)
+  const totalSeconds = playtimeSeconds ?? 0;
+  const daysPlayed =
+    totalSeconds > 0 ? Math.floor((totalSeconds / 86400) * 10) / 10 : 0;
+
+  const trackedItems = [
+    { key: "iron_ingot", value: stats?.ironIngot ?? 0 },
+    { key: "gold_ingot", value: stats?.goldIngot ?? 0 },
+    { key: "diamond", value: stats?.diamond ?? 0 },
+    { key: "emerald", value: stats?.emerald ?? 0 },
+  ] as const;
 
   return (
     <section className="space-y-6">
@@ -56,7 +87,14 @@ export default function PlayerProfilePage() {
       <div className="rounded-xl border border-slate-800 bg-surface-light p-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-slate-100">{player.name}</h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-bold text-slate-100">{player.name}</h1>
+              <span
+                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold ${roleMeta.color}`}
+              >
+                {roleMeta.label}
+              </span>
+            </div>
             <p className="mt-1 text-sm text-slate-400">
               Dimension:{" "}
               {DIMENSION_LABELS[player.currentDimension] ?? player.currentDimension}
@@ -77,19 +115,64 @@ export default function PlayerProfilePage() {
             {player.online ? "Online" : "Offline"}
           </span>
         </div>
+
+        {/* XP Bar */}
+        <div className="mt-5">
+          <div className="mb-1 flex items-center justify-between text-sm">
+            <span className="font-semibold text-emerald-300">
+              ⭐ Level {stats?.level ?? 0}
+            </span>
+            <span className="text-xs text-slate-400">
+              {(stats?.xpProgress ?? 0)}% toward next level
+            </span>
+          </div>
+          <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-800">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-300 transition-all duration-500"
+              style={{ width: `${Math.min(100, Math.max(0, stats?.xpProgress ?? 0))}%` }}
+            />
+          </div>
+        </div>
       </div>
 
       {/* Stats */}
       <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
         <StatItem
           label="Playtime"
-          value={formatDuration(stats?.playtimeSeconds ?? null)}
+          value={formatDuration(playtimeSeconds)}
         />
+        <StatItem label="Days Played" value={String(daysPlayed)} />
         <StatItem label="Deaths" value={String(stats?.deaths ?? 0)} />
         <StatItem label="Player Kills" value={String(stats?.playerKills ?? 0)} />
         <StatItem label="Mob Kills" value={String(stats?.mobKills ?? 0)} />
         <StatItem label="Joins" value={String(stats?.joins ?? 0)} />
+        <StatItem label="Level" value={String(stats?.level ?? 0)} />
       </dl>
+
+      {/* Items Collected */}
+      <div className="rounded-xl border border-slate-800 bg-surface-light p-6">
+        <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-slate-400">
+          Items Collected (Total)
+        </h2>
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+          {trackedItems.map((item) => (
+            <div
+              key={item.key}
+              className="flex items-center gap-3 rounded-lg border border-slate-800 bg-surface p-3"
+            >
+              <span className="text-2xl">{ITEM_ICONS[item.key] ?? "📦"}</span>
+              <div className="min-w-0">
+                <p className="truncate text-xs text-slate-500">
+                  {ITEM_LABELS[item.key] ?? item.key}
+                </p>
+                <p className="text-lg font-bold tabular-nums text-slate-100">
+                  {item.value.toLocaleString()}
+                </p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
 
       {/* Info */}
       <div className="grid gap-4 sm:grid-cols-2">

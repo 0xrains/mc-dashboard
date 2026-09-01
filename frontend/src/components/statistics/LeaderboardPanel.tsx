@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import type { LeaderboardEntry } from "@shared";
-import { formatDuration } from "../../lib/format";
+import { LivePlaytime } from "../ui/LivePlaytime";
 
 const RANK_COLORS = [
   "text-yellow-400",
@@ -8,9 +8,11 @@ const RANK_COLORS = [
   "text-amber-600",
 ];
 
-function formatValue(metric: string, value: number): string {
-  if (metric === "playtime") return formatDuration(value);
-  return value.toLocaleString();
+function ValueCell({ entry }: { entry: LeaderboardEntry }) {
+  if (entry.metric === "playtime") {
+    return <LivePlaytime seconds={entry.value} sessionStartedAt={entry.sessionStartedAt} />;
+  }
+  return <>{entry.value.toLocaleString()}</>;
 }
 
 export function LeaderboardPanel({
@@ -58,7 +60,7 @@ export function LeaderboardPanel({
                 </span>
               </span>
               <span className="text-sm text-slate-400">
-                {formatValue(entry.metric, entry.value)}
+                <ValueCell entry={entry} />
               </span>
             </Link>
           </li>

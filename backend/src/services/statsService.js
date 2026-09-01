@@ -7,6 +7,11 @@ const LEADERBOARD_FIELD = {
     playerKills: "playerKills",
     mobKills: "mobKills",
     joins: "joins",
+    level: "level",
+    ironIngot: "ironIngot",
+    goldIngot: "goldIngot",
+    diamond: "diamond",
+    emerald: "emerald",
 };
 // ---------------------------------------------------------------------------
 // incrementDeath
@@ -61,6 +66,45 @@ export async function incrementPlaytime(client, playerId, seconds) {
     });
 }
 // ---------------------------------------------------------------------------
+// updateXP — perbarui level & progres XP player (event `xp_update`)
+// ---------------------------------------------------------------------------
+export async function updateXP(client, playerId, level, xpProgress) {
+    const safeLevel = Math.max(0, Math.floor(level || 0));
+    const safeProgress = Math.min(100, Math.max(0, Math.floor(xpProgress || 0)));
+    return client.playerStats.upsert({
+        where: { playerId },
+        create: { playerId, level: safeLevel, xpProgress: safeProgress },
+        update: { level: safeLevel, xpProgress: safeProgress },
+    });
+}
+// ---------------------------------------------------------------------------
+// ITEM_FIELD_MAP — konversi key item dari collector → field di PlayerStats
+// ---------------------------------------------------------------------------
+const ITEM_FIELD_MAP = {
+    iron_ingot: "ironIngot",
+    gold_ingot: "goldIngot",
+    diamond: "diamond",
+    emerald: "emerald",
+};
+// ---------------------------------------------------------------------------
+// incrementItem — tambahkan item yang pernah didapat (event `item_collect`)
+// `itemStatKey` adalah key normalisasi dari behavior pack (iron_ingot, dll.).
+// ---------------------------------------------------------------------------
+export async function incrementItem(client, playerId, itemStatKey, count) {
+    const field = ITEM_FIELD_MAP[itemStatKey];
+    if (!field) {
+        // Item di luar whitelist — abaikan (tidak merusak integritas data)
+        return null;
+    }
+    const delta = Math.max(0, Math.floor(count || 0));
+    if (delta <= 0) return null;
+    return client.playerStats.upsert({
+        where: { playerId },
+        create: { playerId, [field]: delta },
+        update: { [field]: { increment: delta } },
+    });
+}
+// ---------------------------------------------------------------------------
 // getPlayerStats — ambil statistik player
 // ---------------------------------------------------------------------------
 export async function getPlayerStats(client, playerId) {
@@ -78,12 +122,25 @@ export async function getLeaderboard(client, sortBy, limit = 10) {
             player: { select: { id: true, name: true } },
         },
     });
+    const playerIds = stats.map((s) => s.player.id);
+    // Ambil sesi aktif untuk playtime live
+    const activeSessions = new Map();
+    if (sortBy === "playtime" && playerIds.length > 0) {
+        const sessions = await client.playerSession.findMany({
+            where: { playerId: { in: playerIds }, leftAt: null },
+            select: { playerId: true, joinedAt: true },
+        });
+        for (const s of sessions) {
+            activeSessions.set(s.playerId, s.joinedAt.toISOString());
+        }
+    }
     return stats.map((s, index) => ({
         playerId: s.player.id,
         name: s.player.name,
         rank: index + 1,
         metric: sortBy,
         value: Number(s[field]),
+        sessionStartedAt: activeSessions.get(s.player.id) ?? null,
     }));
 }
 //# sourceMappingURL=statsService.js.map

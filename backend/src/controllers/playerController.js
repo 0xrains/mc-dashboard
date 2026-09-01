@@ -8,7 +8,7 @@ import { toActivityEvent, toPublicOnlinePlayer, toPublicPlayerProfile, toPublicS
 const listPlayersQuerySchema = z.object({
     search: z.string().max(64).optional(),
     online: z.enum(["true", "false"]).optional(),
-    sort: z.enum(["name", "lastSeenAt", "firstJoinedAt", "playtime"]).optional(),
+    sort: z.enum(["name", "lastSeenAt", "firstJoinedAt", "playtime", "level"]).optional(),
     order: z.enum(["asc", "desc"]).optional(),
     page: z.coerce.number().int().positive().default(1),
     pageSize: z.coerce.number().int().min(1).max(100).default(20),

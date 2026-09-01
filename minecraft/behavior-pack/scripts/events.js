@@ -5,6 +5,17 @@
 let sequence = 0;
 
 /**
+ * Daftar item yang dilacak untuk statistik "Total item yang pernah didapat".
+ * Nilai adalah id item Minecraft (typeId ItemStack).
+ */
+export const TRACKED_ITEMS = [
+  "minecraft:iron_ingot",
+  "minecraft:gold_ingot",
+  "minecraft:diamond",
+  "minecraft:emerald",
+];
+
+/**
  * Ambil identitas player dengan strategi fallback.
  *
  * Prioritas identitas stabil:
@@ -52,5 +63,33 @@ export function buildEvent(type, player, extra = {}) {
     player: getPlayerIdentity(player),
     timestamp: Date.now(),
     ...extra,
+  };
+}
+
+/**
+ * Ambil data XP player (level + progres XP di level saat ini).
+ *
+ * Tersedia di @minecraft/server 1.8.0+:
+ *   - player.level                    → level saat ini
+ *   - player.xpEarnedAtCurrentLevel   → XP terkumpul di level ini
+ *   - player.totalXpNeededForNextLevel→ total XP yang dibutuhkan ke level berikutnya
+ */
+export function getPlayerXP(player) {
+  if (!player) return null;
+  const level = Number(player.level ?? 0);
+  const xpCurrent = Number(player.xpEarnedAtCurrentLevel ?? 0);
+  const xpNeeded = Number(player.totalXpNeededForNextLevel ?? 0);
+
+  // Progres 0..1 (atau 0 jika XP belum diketahui / level maksimal)
+  let progress = 0;
+  if (xpNeeded > 0) {
+    progress = Math.min(1, Math.max(0, xpCurrent / xpNeeded));
+  }
+
+  return {
+    level,
+    xpProgress: Math.round(progress * 100), // 0..100
+    xpCurrent,
+    xpNeeded,
   };
 }

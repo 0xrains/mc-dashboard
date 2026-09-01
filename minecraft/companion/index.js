@@ -48,10 +48,10 @@ function loadDotEnv() {
 loadDotEnv();
 
 // ---------------------------------------------------------------------
-// Konfigurasi
+// Config
 // ---------------------------------------------------------------------
 const BACKEND_URL =
-  process.env.BACKEND_URL || "http://localhost:3001/api/minecraft/events";
+  process.env.BACKEND_URL || "https://mcapi.rains.my.id/api/minecraft/events";
 const EVENT_SECRET = process.env.EVENT_SECRET || "";
 const LOG_FILE = process.env.LOG_FILE || "";
 const RETRY_DELAY_MS = Number(process.env.RETRY_DELAY_MS || 2000);
@@ -62,19 +62,17 @@ const MAX_QUEUE = Number(process.env.MAX_QUEUE || 2000);
 const EVENT_PREFIX = "TOMODAKI_EVENT";
 
 // ---------------------------------------------------------------------
-// Server properties (gamemode / difficulty / allow-cheats)
+// Default paths for server.properties & permissions.json
 // ---------------------------------------------------------------------
-// Companion berjalan di host VPS B, sehingga bisa membaca `server.properties`
-// dari volume Pterodactyl. Path default diturunkan dari folder LOG_FILE:
-//   LOG_FILE            = .../volumes/<UUID>/logs/tomodaki-console.log
-//   server.properties   = .../volumes/<UUID>/server.properties
-function defaultServerPropertiesPath() {
+function defaultPath(filename) {
   if (!LOG_FILE) return "";
-  return path.resolve(path.dirname(LOG_FILE), "..", "server.properties");
+  return path.resolve(path.dirname(LOG_FILE), "..", filename);
 }
 
 const SERVER_PROPERTIES_PATH =
-  process.env.SERVER_PROPERTIES_PATH || defaultServerPropertiesPath();
+  process.env.SERVER_PROPERTIES_PATH || defaultPath("server.properties");
+const PERMISSIONS_PATH =
+  process.env.PERMISSIONS_PATH || defaultPath("permissions.json");
 const SERVER_INFO_POLL_INTERVAL_MS = Number(
   process.env.SERVER_INFO_POLL_INTERVAL_MS || 30000,
 );
@@ -97,6 +95,10 @@ const SERVER_INFO_URL = defaultServerInfoUrl();
 // Kita kumpulkan peta nama -> xuid lalu isikan saat mengirim event.
 // ---------------------------------------------------------------------
 const xuidByName = new Map();
+
+// Peta xuid -> role dari permissions.json (BDS)
+// Contoh: { "2535438742660719": "Operator" }
+const permissionsByXuid = new Map();
 
 const XUID_RE_CONNECTED = /Player connected:\s*(.+?)\s*,\s*xuid:\s*(\d+)/i;
 const XUID_RE_SPAWNED = /Player Spawned:\s*(.+?)\s+xuid:\s*(\d+)/i;
@@ -223,6 +225,13 @@ function handleLine(line) {
       if (mapped) event.player.xuid = mapped;
     }
 
+    // Isi role dari permissions.json (BDS) jika player membawa xuid.
+    // Player yang tidak terdaftar → role dihilangkan (backend default "Member").
+    if (event.player && event.player.xuid) {
+      const role = permissionsByXuid.get(String(event.player.xuid));
+      if (role) event.player.role = role;
+    }
+
     enqueue(event);
   } catch {
     warn(`JSON tidak valid: ${line.slice(0, 120)}`);
@@ -322,6 +331,43 @@ async function sendServerInfo() {
 }
 
 // ---------------------------------------------------------------------
+// Permissions — baca role player dari permissions.json (BDS)
+// Format: [ { "permission": "operator", "xuid": "..." }, ... ]
+// Role = nilai `permission` dengan huruf pertama kapital, mis. "Operator".
+// Player yang tidak ada di file → default "Member" (di backend).
+// ---------------------------------------------------------------------
+function capitalize(value) {
+  if (!value) return value;
+  return String(value).charAt(0).toUpperCase() + String(value).slice(1);
+}
+
+function readPermissions() {
+  if (!PERMISSIONS_PATH) return false;
+  try {
+    const text = fs.readFileSync(PERMISSIONS_PATH, "utf8");
+    const data = JSON.parse(text);
+    if (!Array.isArray(data)) return false;
+
+    permissionsByXuid.clear();
+    for (const entry of data) {
+      if (!entry || typeof entry !== "object") continue;
+      const xuid = entry.xuid ? String(entry.xuid) : "";
+      const permission = entry.permission ? String(entry.permission) : "";
+      if (xuid && permission) {
+        permissionsByXuid.set(xuid, capitalize(permission));
+      }
+    }
+    log(
+      `Permissions dimuat dari ${PERMISSIONS_PATH}: ${permissionsByXuid.size} role`,
+    );
+    return true;
+  } catch (error) {
+    // File belum ada / rusak / akses ditolak — semua player default "Member".
+    return false;
+  }
+}
+
+// ---------------------------------------------------------------------
 // Startup
 // ---------------------------------------------------------------------
 log(`Backend: ${BACKEND_URL}`);
@@ -340,6 +386,15 @@ if (SERVER_PROPERTIES_PATH) {
   setInterval(() => void sendServerInfo(), SERVER_INFO_POLL_INTERVAL_MS);
 } else {
   warn("SERVER_PROPERTIES_PATH tidak tersedia - difficulty tidak akan tampil");
+}
+
+// Push role player dari permissions.json saat start + berkala.
+if (PERMISSIONS_PATH) {
+  log(`Permissions: ${PERMISSIONS_PATH}`);
+  readPermissions();
+  setInterval(() => readPermissions(), SERVER_INFO_POLL_INTERVAL_MS);
+} else {
+  warn("PERMISSIONS_PATH tidak tersedia - role player default 'Member'");
 }
 
 if (LOG_FILE) {

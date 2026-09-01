@@ -24,6 +24,45 @@ ke backend dashboard. **TIDAK mengubah gameplay** — murni event collector.
 | `death` | `entityDie` | cause (player/mob/damage), dimension |
 | `player_kill` | `entityDie` + killer player | via `targetPlayer` pada event death |
 | `mob_kill` | `entityDie` + mob dibunuh player | mobType, dimension |
+| `xp_update` | Polling XP (60 tick ≈ 3 detik) | level + xpProgress (0-100), hanya dikirim saat berubah |
+| `item_collect` | `entityItemPickup` (event-driven) | itemType, itemStatKey, count — akurat 100%, tanpa double-count |
+
+## Statistik yang Dikumpulkan (Fitur Baru)
+
+- **XP Player** — `xp_update` mengirim `level` dan `xpProgress` (persen menuju level
+  berikutnya). Polling berkala; hanya dikirim jika nilai berubah (hemat bandwidth
+  console bridge).
+- **Item yang Pernah Didapat** — `item_collect` melacak total kumulatif dari:
+  `minecraft:iron_ingot`, `minecraft:gold_ingot`, `minecraft:diamond`,
+  `minecraft:emerald`.
+  > Memakai event **`world.afterEvents.entityItemPickup`** + **`entityItemDrop`**
+  > (membutuhkan `@minecraft/server` **2.9.0**+ — Minecraft Bedrock 1.21+).
+  > - Setiap pickup item terlacak langsung terdeteksi (event-driven, akurat).
+  > - **Anti double-count (Credit/Debit Pool)**: ketika player membuang item ke
+  >   dunia, jumlahnya dicatat sebagai "kredit" pool. Saat player memungut
+  >   kembali, jumlah yang masih tercakup pool **tidak** dihitung ulang —
+  >   hanya yang benar-benar baru yang dicatat.
+  >   Contoh: dapat 4 + 11 iron_ingot → tercatat 15. Lalu buang 15 & ambil lagi
+  >   → **tidak** bertambah (tetap 15, bukan 30).
+  > - Pool di-persist ke dynamic property (bertahan saat restart) dan punya TTL
+  >   10 menit untuk mencegah undercount jangka panjang.
+
+## Persyaratan API
+
+- Pack ini membutuhkan `@minecraft/server` **2.9.0** (`min_engine_version` 1.21+).
+  Diuji pada server **Minecraft Bedrock 1.26.45**.
+- Upgrade dari versi 1.x ke 2.x memerlukan `manifest.json` dependency baru
+  (sudah diperbarui di pack ini).
+- **Early execution**: API native seperti `world.getAllPlayers()` **tidak boleh
+  dipanggil di top-level modul** (early execution). Semua inisialisasi player
+  yang sudah online di-defer ke tick pertama via `system.run(...)`. Event
+  subscription & `system.runInterval` tetap aman dipanggil di top-level.
+
+## Role Player
+
+- Backend menyimpan `role` per player (default `Member`). Nilai yang dikenal:
+  `Member`, `VIP`, `Mod`, `Admin`, `Owner`. Role ditampilkan sebagai badge di
+  dashboard dan di-set manual di backend (belum ada endpoint admin).
 
 ## Identitas Player (Strategi Fallback)
 

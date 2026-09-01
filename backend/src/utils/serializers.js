@@ -5,6 +5,12 @@ export function toPublicStats(stats) {
         playerKills: stats.playerKills,
         mobKills: stats.mobKills,
         joins: stats.joins,
+        level: stats.level ?? 0,
+        xpProgress: stats.xpProgress ?? 0,
+        ironIngot: stats.ironIngot ?? 0,
+        goldIngot: stats.goldIngot ?? 0,
+        diamond: stats.diamond ?? 0,
+        emerald: stats.emerald ?? 0,
     };
 }
 export function toPublicPlayerProfile(player) {
@@ -12,6 +18,7 @@ export function toPublicPlayerProfile(player) {
         id: player.id,
         name: player.name,
         xuid: null, // JANGAN expose XUID
+        role: player.role ?? "Member",
         online: player.online,
         currentDimension: player.currentDimension,
         firstJoinedAt: player.firstJoinedAt?.toISOString() ?? null,
@@ -19,6 +26,7 @@ export function toPublicPlayerProfile(player) {
         createdAt: player.createdAt.toISOString(),
         updatedAt: player.updatedAt.toISOString(),
         stats: player.stats ? toPublicStats(player.stats) : undefined,
+        sessionStartedAt: player.sessions?.[0]?.joinedAt?.toISOString() ?? null,
     };
 }
 export function toPublicOnlinePlayer(player) {
@@ -28,6 +36,8 @@ export function toPublicOnlinePlayer(player) {
         xuid: null, // JANGAN expose XUID
         dimension: player.currentDimension,
         joinedAt: player.lastSeenAt?.toISOString() ?? null,
+        sessionStartedAt: player.sessionStartedAt ?? null,
+        playtimeSeconds: player.stats?.playtimeSeconds ?? 0,
     };
 }
 export function toPlayerHistoryPoint(snapshot) {

@@ -27,6 +27,7 @@ model Player {
   id               String    @id @default(cuid())
   xuid             String?   @unique // XUID Minecraft Bedrock (jika tersedia)
   name             String
+  role             String    @default("Member") // Member | VIP | Mod | Admin | Owner
   firstJoinedAt    DateTime?
   lastSeenAt       DateTime?
   online           Boolean   @default(false)
@@ -90,6 +91,12 @@ model PlayerStats {
   playerKills     Int    @default(0)
   mobKills        Int    @default(0)
   joins           Int    @default(0)
+  level           Int    @default(0)    // Level player saat ini
+  xpProgress      Int    @default(0)    // Progres XP di level saat ini (0-100)
+  ironIngot       Int    @default(0)    // Total minecraft:iron_ingot pernah didapat
+  goldIngot       Int    @default(0)    // Total minecraft:gold_ingot pernah didapat
+  diamond         Int    @default(0)    // Total minecraft:diamond pernah didapat
+  emerald         Int    @default(0)    // Total minecraft:emerald pernah didapat
 
   player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
 }

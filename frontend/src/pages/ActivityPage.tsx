@@ -17,6 +17,8 @@ const FILTER_GROUPS = [
   { id: "kills", label: "Kills", types: ["player_kill", "mob_kill"] },
   { id: "dimension", label: "Dimension", types: ["dimension_change"] },
   { id: "spawn", label: "Spawn / Respawn", types: ["spawn", "respawn"] },
+  { id: "xp", label: "XP", types: ["xp_update"] },
+  { id: "items", label: "Items", types: ["item_collect"] },
 ];
 
 const btnClass =

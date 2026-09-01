@@ -1,4 +1,4 @@
-import { z } from "zod";
+﻿import { z } from "zod";
 import { AppError } from "../lib/app-error.js";
 import { prisma } from "../lib/prisma.js";
 import { getActivity } from "../services/eventService.js";
@@ -12,6 +12,8 @@ const ACTIVITY_TYPES = [
     "player_kill",
     "mob_kill",
     "dimension_change",
+    "xp_update",
+    "item_collect",
 ];
 const ACTIVITY_TYPES_SET = new Set(ACTIVITY_TYPES);
 const activityQuerySchema = z.object({
@@ -22,7 +24,7 @@ const activityQuerySchema = z.object({
     cursor: z.string().max(64).optional(),
     limit: z.coerce.number().int().min(1).max(100).default(30),
 });
-// GET /api/activity — timeline activity (cursor pagination, filter)
+// GET /api/activity â€” timeline activity (cursor pagination, filter)
 export async function getActivityHandler(req, res, next) {
     const parsed = activityQuerySchema.safeParse(req.query);
     if (!parsed.success) {
@@ -42,7 +44,7 @@ export async function getActivityHandler(req, res, next) {
                 return;
             }
         }
-        // Resolve filter player (nama) → playerId
+        // Resolve filter player (nama) â†’ playerId
         let playerId;
         if (parsed.data.player) {
             const player = await prisma.player.findFirst({

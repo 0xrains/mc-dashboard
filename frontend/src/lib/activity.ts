@@ -1,5 +1,5 @@
 import type { ActivityEvent } from "@shared";
-import { DIMENSION_LABELS } from "./constants";
+import { DIMENSION_LABELS, ITEM_LABELS } from "./constants";
 
 function capitalize(value: string): string {
   if (!value) return value;
@@ -41,6 +41,17 @@ export function formatActivityMessage(event: ActivityEvent): string {
       return `${event.playerName} killed ${event.mobType ?? "a mob"}`;
     case "dimension_change":
       return `${event.playerName} entered ${dimLabel(event.dimension)}`;
+    case "xp_update": {
+      const level = (event.metadata?.level as number | undefined) ?? 0;
+      const progress = (event.metadata?.xpProgress as number | undefined) ?? 0;
+      return `${event.playerName} reached level ${level} (${progress}% XP)`;
+    }
+    case "item_collect": {
+      const itemKey = event.metadata?.itemStatKey as string | undefined;
+      const count = (event.metadata?.count as number | undefined) ?? 0;
+      const label = ITEM_LABELS[itemKey ?? ""] ?? itemKey ?? "item";
+      return `${event.playerName} collected ${count.toLocaleString()} ${label}`;
+    }
     default:
       return `${event.playerName} ${event.type}`;
   }

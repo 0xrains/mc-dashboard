@@ -20,24 +20,34 @@ const minecraftEventSchema = z.object({
         "death",
         "player_kill",
         "mob_kill",
+        "xp_update",
+        "item_collect",
     ]),
     player: z.object({
         name: z.string().min(1),
         xuid: z.string().nullable().optional(),
+        role: z.string().optional(),
     }),
     timestamp: z.number(),
-    dimension: z.string().optional(),
-    initialSpawn: z.boolean().optional(),
-    cause: z.string().optional(),
+    dimension: z.string().nullable().optional(),
+    initialSpawn: z.boolean().nullable().optional(),
+    cause: z.string().nullable().optional(),
     targetPlayer: z
         .object({
         name: z.string().min(1),
         xuid: z.string().nullable().optional(),
     })
+        .nullable()
         .optional(),
-    mobType: z.string().optional(),
-    fromDimension: z.string().optional(),
-    toDimension: z.string().optional(),
+    mobType: z.string().nullable().optional(),
+    fromDimension: z.string().nullable().optional(),
+    toDimension: z.string().nullable().optional(),
+    // xp_update
+    level: z.number().int().min(0).nullable().optional(),
+    xpProgress: z.number().int().min(0).max(100).nullable().optional(),
+    // item_collect
+    itemStatKey: z.string().nullable().optional(),
+    count: z.number().int().min(0).nullable().optional(),
 });
 /**
  * POST /api/minecraft/events
@@ -70,7 +80,7 @@ export async function postMinecraftEvents(req, res, next) {
     const event = {
         id: data.id,
         type: data.type,
-        player: { name: data.player.name, xuid: data.player.xuid ?? null },
+        player: { name: data.player.name, xuid: data.player.xuid ?? null, role: data.player.role ?? null },
         timestamp: data.timestamp,
         dimension: data.dimension ?? null,
         initialSpawn: data.initialSpawn,
@@ -81,6 +91,10 @@ export async function postMinecraftEvents(req, res, next) {
         mobType: data.mobType ?? null,
         fromDimension: data.fromDimension ?? null,
         toDimension: data.toDimension ?? null,
+        level: data.level ?? null,
+        xpProgress: data.xpProgress ?? null,
+        itemStatKey: data.itemStatKey ?? null,
+        count: data.count ?? null,
     };
     // 4. Duplicate protection (berdasarkan event id)
     if (event.id && (await isProcessed(event.id))) {

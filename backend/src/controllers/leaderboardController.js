@@ -9,6 +9,11 @@ const SORT_WHITELIST = [
     "playerKills",
     "mobKills",
     "joins",
+    "level",
+    "ironIngot",
+    "goldIngot",
+    "diamond",
+    "emerald",
 ];
 const leaderboardQuerySchema = z.object({
     sort: z.enum(SORT_WHITELIST).default("playtime"),

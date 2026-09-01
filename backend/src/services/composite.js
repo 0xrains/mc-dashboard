@@ -1,8 +1,8 @@
-import { prisma } from "../lib/prisma.js";
+﻿import { prisma } from "../lib/prisma.js";
 import { findOrCreatePlayer, setPlayerOffline, setPlayerOnline, updatePlayerDimension, } from "./playerService.js";
 import { startPlayerSession, finishPlayerSession } from "./sessionService.js";
 import { createPlayerEvent } from "./eventService.js";
-import { incrementDeath, incrementJoin, incrementMobKill, incrementPlaytime, incrementPlayerKill, } from "./statsService.js";
+import { incrementDeath, incrementItem, incrementJoin, incrementMobKill, incrementPlaytime, incrementPlayerKill, updateXP, } from "./statsService.js";
 // ===========================================================================
 // COMPOSITE OPERATIONS
 // ---------------------------------------------------------------------------
@@ -18,9 +18,9 @@ import { incrementDeath, incrementJoin, incrementMobKill, incrementPlaytime, inc
  * 4. startPlayerSession      (PlayerSession)
  * 5. createPlayerEvent       (join)
  */
-export async function handlePlayerJoin(xuid, name) {
+export async function handlePlayerJoin(xuid, name, role) {
     return prisma.$transaction(async (tx) => {
-        const player = await findOrCreatePlayer(tx, xuid, name);
+        const player = await findOrCreatePlayer(tx, xuid, name, role);
         await setPlayerOnline(tx, player.id);
         await incrementJoin(tx, player.id);
         const session = await startPlayerSession(tx, player.id);
@@ -35,8 +35,8 @@ export async function handlePlayerJoin(xuid, name) {
 /**
  * Flow lengkap player leave:
  * 1. setPlayerOffline        (Player)
- * 2. updatePlayerDimension   (Player → unknown)
- * 3. finishPlayerSession     (PlayerSession — hitung playtime)
+ * 2. updatePlayerDimension   (Player â†’ unknown)
+ * 3. finishPlayerSession     (PlayerSession â€” hitung playtime)
  * 4. createPlayerEvent       (leave)
  */
 export async function handlePlayerLeave(playerId) {
@@ -72,7 +72,7 @@ export async function handlePlayerSpawn(playerId, dimension, isRespawn) {
 /**
  * Flow dimension change:
  * 1. updatePlayerDimension   (Player)
- * 2. createPlayerEvent       (dimension_change, metadata from→to)
+ * 2. createPlayerEvent       (dimension_change, metadata fromâ†’to)
  */
 export async function handlePlayerDimensionChange(playerId, toDimension, fromDimension) {
     return prisma.$transaction(async (tx) => {
@@ -120,7 +120,7 @@ export async function handlePlayerDeath(playerId, cause, dimension, killerPlayer
 /**
  * Flow mob kill:
  * 1. incrementMobKill        (PlayerStats.mobKills + 1)
- * 2. createPlayerEvent       (mob_kill) — hanya jika `storeEvent = true`
+ * 2. createPlayerEvent       (mob_kill) â€” hanya jika `storeEvent = true`
  *
  * `storeEvent` dikontrol oleh config `STORE_MOB_KILL_EVENTS` (TASK 16).
  * Statistik tetap bertambah walau event detail tidak disimpan.
@@ -136,6 +136,46 @@ export async function handlePlayerMobKill(playerId, mobType, dimension, storeEve
                 mobType,
             });
         }
+    });
+}
+/**
+ * Flow XP update:
+ * 1. updateXP                 (PlayerStats.level + xpProgress)
+ * 2. createPlayerEvent        (xp_update)
+ *
+ * Event `xp_update` dikirim berkala oleh behavior pack (polling 3 detik).
+ * Level/progres disimpan sebagai nilai terkini (bukan increment) karena
+ * polling tidak boleh menumpuk nilai lama.
+ */
+export async function handleXPUpdate(playerId, level, xpProgress) {
+    return prisma.$transaction(async (tx) => {
+        await updateXP(tx, playerId, level, xpProgress);
+        await createPlayerEvent(tx, {
+            playerId,
+            type: "xp_update",
+            metadata: { level: Math.max(0, Math.floor(level || 0)), xpProgress: Math.max(0, Math.floor(xpProgress || 0)) },
+        });
+    });
+}
+/**
+ * Flow item collect:
+ * 1. incrementItem            (PlayerStats.ironIngot/goldIngot/diamond/emerald + N)
+ * 2. createPlayerEvent        (item_collect)
+ *
+ * `itemStatKey` adalah key normalisasi (iron_ingot, gold_ingot, diamond, emerald).
+ * Item di luar whitelist diabaikan di statsService (tidak membuat event).
+ */
+export async function handleItemCollect(playerId, itemStatKey, count, dimension) {
+    return prisma.$transaction(async (tx) => {
+        const stats = await incrementItem(tx, playerId, itemStatKey, count);
+        if (!stats) return; // item di luar whitelist
+        await createPlayerEvent(tx, {
+            playerId,
+            type: "item_collect",
+            dimension: dimension ?? null,
+            cause: null,
+            metadata: { itemStatKey, count: Math.max(0, Math.floor(count || 0)) },
+        });
     });
 }
 //# sourceMappingURL=composite.js.map

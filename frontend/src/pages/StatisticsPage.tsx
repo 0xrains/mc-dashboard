@@ -9,10 +9,13 @@ import { ErrorState } from "../components/ui/ErrorState";
 
 const SECTIONS = [
   { sort: "playtime" as const, title: "Most Active" },
+  { sort: "level" as const, title: "Highest Level" },
   { sort: "deaths" as const, title: "Most Deaths" },
   { sort: "playerKills" as const, title: "Most Player Kills" },
   { sort: "mobKills" as const, title: "Most Mob Kills" },
   { sort: "joins" as const, title: "Most Joins" },
+  { sort: "diamond" as const, title: "Most Diamonds" },
+  { sort: "emerald" as const, title: "Most Emeralds" },
 ];
 
 function LeaderboardSection({

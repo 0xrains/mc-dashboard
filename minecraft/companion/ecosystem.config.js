@@ -1,5 +1,5 @@
-// ======================================================================
-// TOMODAKI Companion — PM2 ecosystem config (VPS Minecraft / VPS B)
+﻿// ======================================================================
+// TOMODAKI Companion â€” PM2 ecosystem config (VPS Minecraft / VPS B)
 // ----------------------------------------------------------------------
 // Cara pakai:
 //   1. Ganti nilai di bawah (terutama BACKEND_URL, EVENT_SECRET, LOG_FILE).
@@ -21,11 +21,11 @@ module.exports = {
       env: {
         NODE_ENV: "production",
 
-        // Backend dashboard (VPS A) — HARUS reachable dari VPS B.
-        BACKEND_URL: "https://dashapi.rains.my.id/api/minecraft/events",
+        // Backend dashboard (VPS A) â€” HARUS reachable dari VPS B.
+        BACKEND_URL: "https://mcapi.rains.my.id/api/minecraft/events",
 
         // WAJIB sama dengan MINECRAFT_EVENT_SECRET di .env backend (VPS A).
-        EVENT_SECRET: "965e90f092aff9e89d7a9f6582c43a5697bb0a1e8a1b08c3cbb7bae0ea23c163",
+        EVENT_SECRET: "",
 
         // Mode file: path HOST volume Pterodactyl ke file console BDS.
         //   Pterodactyl container  /home/container/logs/tomodaki-console.log
@@ -44,8 +44,13 @@ module.exports = {
         // Batas antrian event di-memory (buang tertua saat penuh)
         MAX_QUEUE: "2000",
 
-        // Path host ke server.properties Pterodactyl (VPS B). Kosongkan →
+        // Path host ke server.properties Pterodactyl (VPS B). Kosongkan â†’
         // diturunkan otomatis dari folder LOG_FILE.
+        // Role player dari permissions.json (host). Kosongkan → diturunkan
+        // otomatis dari folder LOG_FILE (.../volumes/<UUID>/permissions.json).
+        PERMISSIONS_PATH:
+          "/var/lib/pterodactyl/volumes/736e8d24-780d-4a65-b08a-880cf665768b/permissions.json",
+
         SERVER_PROPERTIES_PATH:
           "/var/lib/pterodactyl/volumes/736e8d24-780d-4a65-b08a-880cf665768b/server.properties",
 
