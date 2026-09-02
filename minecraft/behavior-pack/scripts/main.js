@@ -90,6 +90,17 @@ world.afterEvents.playerJoin.subscribe((event) => {
     sendEvent(buildEvent("join", player));
     console.log(`[TOMODAKI] join: ${player.name}`);
 
+    // Inisialisasi xpProgress di DB saat join (player yang rejoin)
+    const xp = getPlayerXP(player);
+    if (xp) {
+      playerXP.set(String(player.id), `${xp.level}`);
+      const xpPayload = buildEvent("xp_update", player, {
+        level: xp.level,
+        xpProgress: xp.xpProgress,
+      });
+      sendEvent(xpPayload);
+    }
+
     // Inisialisasi snapshot inventory — item yang sudah dibawa player saat
     // join (dari sesi/sebelumnya) TIDAK boleh dihitung sebagai item baru.
     const key = playerPoolKey(player);
@@ -127,6 +138,17 @@ world.afterEvents.playerSpawn.subscribe((event) => {
     });
     sendEvent(payload);
     console.log(`[TOMODAKI] spawn (awal): ${player.name} @ ${dimension}`);
+
+    // Inisialisasi xpProgress di DB saat pertama kali spawn
+    const xp = getPlayerXP(player);
+    if (xp) {
+      playerXP.set(String(player.id), `${xp.level}`);
+      const xpPayload = buildEvent("xp_update", player, {
+        level: xp.level,
+        xpProgress: xp.xpProgress,
+      });
+      sendEvent(xpPayload);
+    }
     return;
   }
 
@@ -593,7 +615,7 @@ function watchXP(player) {
   if (!xp) return;
 
   const key = String(player.id);
-  const signature = `${xp.level}:${xp.xpProgress}`;
+  const signature = `${xp.level}`;
   if (playerXP.get(key) === signature) return; // tidak berubah
 
   playerXP.set(key, signature);
@@ -619,7 +641,7 @@ system.runInterval(() => {
 system.run(() => {
   for (const player of world.getAllPlayers()) {
     const xp = getPlayerXP(player);
-    if (xp) playerXP.set(String(player.id), `${xp.level}:${xp.xpProgress}`);
+    if (xp) playerXP.set(String(player.id), `${xp.level}`);
   }
 });
 
@@ -632,3 +654,35 @@ world.afterEvents.playerLeave.subscribe((event) => {
     playerXP.delete(String(playerId));
   }
 });
+
+// ---------------------------------------------------------------------------
+// TASK NEW — World Day (world.getDay())
+//
+// world.getDay() mengembalikan jumlah hari in-game (0-based). Tidak ada event
+// khusus untuk pergantian hari, jadi lakukan polling berkala dan hanya kirim
+// event `world_day` saat nilainya berubah (hemat bandwidth console bridge).
+// ---------------------------------------------------------------------------
+let worldDaySequence = 0;
+let lastWorldDay = null;
+
+function watchWorldDay() {
+  const day = world.getDay();
+  if (day === lastWorldDay) return;
+  lastWorldDay = day;
+  const payload = {
+    id: `${Date.now()}-${++worldDaySequence}`,
+    type: "world_day",
+    day,
+    timestamp: Date.now(),
+  };
+  sendEvent(payload);
+  console.log(`[TOMODAKI] world_day: ${day}`);
+}
+
+// Kirim sekali di tick pertama agar backend segera mendapat nilai awal
+system.run(() => watchWorldDay());
+
+// Polling berkala sebagai jaring pengaman (~5 detik)
+system.runInterval(() => {
+  watchWorldDay();
+}, 100);

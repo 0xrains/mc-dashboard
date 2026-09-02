@@ -1,4 +1,5 @@
 import { AppError } from "../lib/app-error.js";
+import { getNextAvatarUuid, OWNER_AVATAR_UUID } from "./avatarService.js";
 // ---------------------------------------------------------------------------
 // findOrCreatePlayer
 // ---------------------------------------------------------------------------
@@ -8,13 +9,25 @@ export async function findOrCreatePlayer(client, xuid, name, role) {
         const existing = await client.player.findUnique({ where: { xuid } });
         if (existing) {
             // Update role jika diberikan dan berbeda
+            const nextRole = role ?? existing.role;
+            const patch = {};
             if (role && role !== existing.role) {
-                return client.player.update({
-                    where: { id: existing.id },
-                    data: { role },
-                });
+                patch.role = role;
             }
-            return existing;
+            // Lazy backfill avatar untuk player lama (avatarUuid null),
+            // dan pastikan Owner memakai avatar khusus.
+            if (!existing.avatarUuid || (nextRole === "Owner" && existing.avatarUuid !== OWNER_AVATAR_UUID)) {
+                patch.avatarUuid = nextRole === "Owner"
+                    ? OWNER_AVATAR_UUID
+                    : await getNextAvatarUuid(client);
+            }
+            if (Object.keys(patch).length === 0) {
+                return existing;
+            }
+            return client.player.update({
+                where: { id: existing.id },
+                data: patch,
+            });
         }
     }
     // Belum ada → buat player baru
@@ -23,6 +36,9 @@ export async function findOrCreatePlayer(client, xuid, name, role) {
             xuid,
             name,
             role: role ?? "Member",
+            avatarUuid: role === "Owner"
+                ? OWNER_AVATAR_UUID
+                : await getNextAvatarUuid(client),
             online: true,
             firstJoinedAt: new Date(),
             lastSeenAt: new Date(),
@@ -143,6 +159,8 @@ export async function listOnlinePlayers(client, limit = 100) {
         select: {
             id: true,
             name: true,
+            role: true,
+            avatarUuid: true,
             currentDimension: true,
             lastSeenAt: true,
             stats: { select: { playtimeSeconds: true } },

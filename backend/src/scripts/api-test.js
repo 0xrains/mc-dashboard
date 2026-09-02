@@ -133,7 +133,7 @@ async function runChecks(base, ids) {
     assert(statsData.deaths === 10, "stats deaths 10");
     const activityRes = await fetch(`${base}/api/players/${ids[0]}/activity`);
     const activityData = (await activityRes.json());
-    assert(activityRes.status === 200 && activityData.length === 2, "player activity 2 events");
+    assert(activityRes.status === 200 && activityData.items.length === 2, "player activity 2 events");
     const unknownRes = await fetch(`${base}/api/players/nonexistent-id`);
     assert(unknownRes.status === 404, "player unknown 404");
     console.log("[6] Player profile/stats/activity + unknown→404 ✓");

@@ -22,12 +22,16 @@ const minecraftEventSchema = z.object({
         "mob_kill",
         "xp_update",
         "item_collect",
+        "world_day",
     ]),
-    player: z.object({
+    player: z
+        .object({
         name: z.string().min(1),
         xuid: z.string().nullable().optional(),
         role: z.string().optional(),
-    }),
+    })
+        .optional(),
+    day: z.number().int().min(0).optional(),
     timestamp: z.number(),
     dimension: z.string().nullable().optional(),
     initialSpawn: z.boolean().nullable().optional(),
@@ -48,6 +52,8 @@ const minecraftEventSchema = z.object({
     // item_collect
     itemStatKey: z.string().nullable().optional(),
     count: z.number().int().min(0).nullable().optional(),
+}).refine((data) => data.type === "world_day" || (data.player?.name), {
+    message: "Player name wajib untuk tipe event selain world_day",
 });
 /**
  * POST /api/minecraft/events
@@ -80,7 +86,7 @@ export async function postMinecraftEvents(req, res, next) {
     const event = {
         id: data.id,
         type: data.type,
-        player: { name: data.player.name, xuid: data.player.xuid ?? null, role: data.player.role ?? null },
+        player: data.player ? { name: data.player.name, xuid: data.player.xuid ?? null, role: data.player.role ?? null } : null,
         timestamp: data.timestamp,
         dimension: data.dimension ?? null,
         initialSpawn: data.initialSpawn,
@@ -95,6 +101,7 @@ export async function postMinecraftEvents(req, res, next) {
         xpProgress: data.xpProgress ?? null,
         itemStatKey: data.itemStatKey ?? null,
         count: data.count ?? null,
+        day: data.day ?? null,
     };
     // 4. Duplicate protection (berdasarkan event id)
     if (event.id && (await isProcessed(event.id))) {
@@ -120,7 +127,7 @@ export async function postMinecraftEvents(req, res, next) {
     }
     logger.info("Event ingestion: event diproses", {
         type: event.type,
-        player: event.player.name,
+        player: event.player?.name ?? null,
         id: event.id,
     });
     res.json({ ok: true, deduped: false });
@@ -149,7 +156,7 @@ export async function postMinecraftServerInfo(req, res, next) {
         next(new AppError(400, "VALIDATION_ERROR", "Payload server info tidak valid"));
         return;
     }
-    updateServerConfig(parsed.data);
+    await updateServerConfig(parsed.data);
     res.json({ ok: true });
 }
 //# sourceMappingURL=minecraftEventController.js.map

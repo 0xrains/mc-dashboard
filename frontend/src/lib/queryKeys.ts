@@ -12,8 +12,8 @@ export const queryKeys = {
     online: ["players", "online"] as const,
     recent: ["players", "recent"] as const,
     detail: (id: string) => ["players", "detail", id] as const,
-    detailActivity: (id: string) =>
-      ["players", "detail", id, "activity"] as const,
+    detailActivity: (id: string, cursor?: string) =>
+      ["players", "detail", id, "activity", cursor ?? ""] as const,
     list: (params?: Record<string, string>) =>
       ["players", "list", params] as const,
   },

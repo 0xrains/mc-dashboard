@@ -5,7 +5,7 @@ import { logger } from "../utils/logger.js";
 import { getLastResources } from "./serverMonitor.js";
 import { createSnapshot } from "./serverSnapshotService.js";
 import { reconcileOnlineState } from "./reconcileService.js";
-import { getServerConfig } from "./serverConfigService.js";
+import { getServerConfig, updateServerVersion } from "./serverConfigService.js";
 // ---------------------------------------------------------------------------
 // Minecraft Bedrock Server Ping — protocol RakNet Unconnected Ping (0x01)
 //
@@ -96,15 +96,18 @@ function parseMotd(motd) {
 export async function pingServer() {
     const host = process.env.MINECRAFT_HOST ?? "127.0.0.1";
     const port = Number(process.env.MINECRAFT_PORT ?? 19132);
-    const serverConfig = getServerConfig();
-    const offline = () => ({
+    const serverConfig = await getServerConfig();
+    // Saat offline, konfigurasi & versi terakhir tetap dikirim (persist di DB)
+    // agar user yang baru membuka dashboard tetap melihat nilai sebelumnya.
+    const offline = (cfg) => ({
         online: false,
         name: null,
-        version: null,
+        version: cfg.version,
         protocol: null,
-        gamemode: null,
-        difficulty: null,
-        allowCheats: serverConfig.allowCheats,
+        gamemode: cfg.gamemode,
+        difficulty: cfg.difficulty,
+        allowCheats: cfg.allowCheats,
+        worldDay: cfg.worldDay,
         players: { online: 0, max: 0 },
         ping: null,
         lastCheckedAt: new Date().toISOString(),
@@ -112,6 +115,8 @@ export async function pingServer() {
     try {
         const { motd, pingMs } = await sendUnconnectedPing(host, port, PING_TIMEOUT_MS);
         const info = parseMotd(motd);
+        // Persist versi server (untuk ditampilkan saat offline / backend restart).
+        await updateServerVersion(info.version);
         return {
             online: true,
             name: info.name,
@@ -122,13 +127,14 @@ export async function pingServer() {
             // Ping Bedrock TIDAK membawa difficulty — ambil dari server.properties via companion.
             difficulty: serverConfig.difficulty,
             allowCheats: serverConfig.allowCheats,
+            worldDay: serverConfig.worldDay,
             players: { online: info.online, max: info.max },
             ping: pingMs,
             lastCheckedAt: new Date().toISOString(),
         };
     }
     catch {
-        return offline();
+        return offline(serverConfig);
     }
 }
 // ---------------------------------------------------------------------------

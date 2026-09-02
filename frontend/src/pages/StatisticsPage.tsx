@@ -4,6 +4,8 @@ import { apiClient } from "../lib/apiClient";
 import { queryKeys } from "../lib/queryKeys";
 import { LeaderboardPanel } from "../components/statistics/LeaderboardPanel";
 import PlayerHistoryChart from "../components/statistics/PlayerHistoryChart";
+import { Icon } from "../lib/icons";
+import { Card } from "../components/ui/Card";
 import { Spinner } from "../components/ui/Spinner";
 import { ErrorState } from "../components/ui/ErrorState";
 
@@ -33,7 +35,12 @@ function LeaderboardSection({
       ),
   });
 
-  if (isLoading) return <Spinner />;
+  if (isLoading)
+    return (
+      <Card title={title} icon={<Icon name="trophy" />} className="h-full">
+        <Spinner />
+      </Card>
+    );
   if (isError) return <ErrorState error={error} />;
   return <LeaderboardPanel title={title} entries={data ?? []} />;
 }
@@ -41,7 +48,17 @@ function LeaderboardSection({
 export default function StatisticsPage() {
   return (
     <section className="space-y-6">
-      <h1 className="text-2xl font-bold">Statistics</h1>
+      {/* Page header */}
+      <div className="animate-fade-up">
+        <p className="eyebrow flex items-center gap-2">
+          <Icon name="chart" className="h-3.5 w-3.5 text-grass-400" />
+          Analytics
+        </p>
+        <h1 className="mt-1 font-display text-3xl font-bold tracking-tight text-slate-100">
+          Statistics
+        </h1>
+      </div>
+
       <PlayerHistoryChart />
       <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
         {SECTIONS.map((section) => (

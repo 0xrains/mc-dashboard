@@ -13,46 +13,101 @@ function dimLabel(dimension: string | null): string {
 }
 
 /**
+ * Segmen pesan aktivitas untuk rendering kaya:
+ * "player" = nama player (di-bold), "action" = teks aktivitas (diberi warna).
+ */
+export interface ActivitySegment {
+  text: string;
+  kind: "player" | "action";
+}
+
+function player(name: string): ActivitySegment {
+  return { text: name, kind: "player" };
+}
+
+function action(text: string): ActivitySegment {
+  return { text, kind: "action" };
+}
+
+/**
+ * Format event activity menjadi segmen yang mudah dirender, mis.:
+ *   [Steve] [ joined the server]
+ *   [Alex] [ was slain by Zombie]
+ */
+export function formatActivitySegments(
+  event: ActivityEvent,
+): ActivitySegment[] {
+  switch (event.type) {
+    case "join":
+      return [player(event.playerName), action(" joined the server")];
+    case "leave":
+      return [player(event.playerName), action(" left the server")];
+    case "spawn":
+      return [
+        player(event.playerName),
+        action(` spawned in ${dimLabel(event.dimension)}`),
+      ];
+    case "respawn":
+      return [
+        player(event.playerName),
+        action(` respawned in ${dimLabel(event.dimension)}`),
+      ];
+    case "death": {
+      const cause = event.cause;
+      if (cause && cause !== "unknown" && cause !== "player") {
+        return [
+          player(event.playerName),
+          action(` was slain by ${capitalize(cause)}`),
+        ];
+      }
+      return [player(event.playerName), action(" died")];
+    }
+    case "player_kill":
+      return [
+        player(event.playerName),
+        action(" killed "),
+        player(event.targetName ?? "someone"),
+      ];
+    case "mob_kill":
+      return [
+        player(event.playerName),
+        action(` killed ${event.mobType ?? "a mob"}`),
+      ];
+    case "dimension_change":
+      return [
+        player(event.playerName),
+        action(` entered ${dimLabel(event.dimension)}`),
+      ];
+    case "xp_update": {
+      const level = (event.metadata?.level as number | undefined) ?? 0;
+      const progress = (event.metadata?.xpProgress as number | undefined) ?? 0;
+      return [
+        player(event.playerName),
+        action(` reached level ${level} (${progress}% XP)`),
+      ];
+    }
+    case "item_collect": {
+      const itemKey = event.metadata?.itemStatKey as string | undefined;
+      const count = (event.metadata?.count as number | undefined) ?? 0;
+      const label = ITEM_LABELS[itemKey ?? ""] ?? itemKey ?? "item";
+      return [
+        player(event.playerName),
+        action(` collected ${count.toLocaleString()} ${label}`),
+      ];
+    }
+    default:
+      return [player(event.playerName), action(` ${event.type}`)];
+  }
+}
+
+/**
  * Format event activity menjadi kalimat yang mudah dibaca, mis.:
  *   "Steve entered The Nether"
  *   "Alex was slain by Zombie"
  *   "Rains joined the server"
  */
 export function formatActivityMessage(event: ActivityEvent): string {
-  switch (event.type) {
-    case "join":
-      return `${event.playerName} joined the server`;
-    case "leave":
-      return `${event.playerName} left the server`;
-    case "spawn":
-      return `${event.playerName} spawned in ${dimLabel(event.dimension)}`;
-    case "respawn":
-      return `${event.playerName} respawned in ${dimLabel(event.dimension)}`;
-    case "death": {
-      const cause = event.cause;
-      if (cause && cause !== "unknown" && cause !== "player") {
-        return `${event.playerName} was slain by ${capitalize(cause)}`;
-      }
-      return `${event.playerName} died`;
-    }
-    case "player_kill":
-      return `${event.playerName} killed ${event.targetName ?? "someone"}`;
-    case "mob_kill":
-      return `${event.playerName} killed ${event.mobType ?? "a mob"}`;
-    case "dimension_change":
-      return `${event.playerName} entered ${dimLabel(event.dimension)}`;
-    case "xp_update": {
-      const level = (event.metadata?.level as number | undefined) ?? 0;
-      const progress = (event.metadata?.xpProgress as number | undefined) ?? 0;
-      return `${event.playerName} reached level ${level} (${progress}% XP)`;
-    }
-    case "item_collect": {
-      const itemKey = event.metadata?.itemStatKey as string | undefined;
-      const count = (event.metadata?.count as number | undefined) ?? 0;
-      const label = ITEM_LABELS[itemKey ?? ""] ?? itemKey ?? "item";
-      return `${event.playerName} collected ${count.toLocaleString()} ${label}`;
-    }
-    default:
-      return `${event.playerName} ${event.type}`;
-  }
+  return formatActivitySegments(event)
+    .map((s) => s.text)
+    .join("");
 }

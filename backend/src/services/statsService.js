@@ -119,7 +119,7 @@ export async function getLeaderboard(client, sortBy, limit = 10) {
         orderBy: { [field]: "desc" },
         take: limit,
         include: {
-            player: { select: { id: true, name: true } },
+            player: { select: { id: true, name: true, avatarUuid: true } },
         },
     });
     const playerIds = stats.map((s) => s.player.id);
@@ -137,6 +137,7 @@ export async function getLeaderboard(client, sortBy, limit = 10) {
     return stats.map((s, index) => ({
         playerId: s.player.id,
         name: s.player.name,
+        avatarUuid: s.player.avatarUuid ?? null,
         rank: index + 1,
         metric: sortBy,
         value: Number(s[field]),

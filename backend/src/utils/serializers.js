@@ -19,6 +19,7 @@ export function toPublicPlayerProfile(player) {
         name: player.name,
         xuid: null, // JANGAN expose XUID
         role: player.role ?? "Member",
+        avatarUuid: player.avatarUuid ?? null,
         online: player.online,
         currentDimension: player.currentDimension,
         firstJoinedAt: player.firstJoinedAt?.toISOString() ?? null,
@@ -33,6 +34,8 @@ export function toPublicOnlinePlayer(player) {
     return {
         id: player.id,
         name: player.name,
+        role: player.role ?? "Member",
+        avatarUuid: player.avatarUuid ?? null,
         xuid: null, // JANGAN expose XUID
         dimension: player.currentDimension,
         joinedAt: player.lastSeenAt?.toISOString() ?? null,
@@ -52,12 +55,12 @@ export function toActivityEvent(event) {
         id: event.id,
         playerId: event.playerId,
         playerName: event.player?.name ?? "Unknown",
+        avatarUuid: event.player?.avatarUuid ?? null,
         type: event.type,
-        dimension: event.dimension ?? null,
-        targetPlayerId: event.targetPlayerId,
+        dimension: event.dimension,
+        cause: event.cause,
         targetName: event.targetName,
         mobType: event.mobType,
-        cause: event.cause,
         metadata: event.metadata ? JSON.parse(event.metadata) : null,
         createdAt: event.createdAt.toISOString(),
     };

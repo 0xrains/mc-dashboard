@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { AppError } from "../lib/app-error.js";
 import { prisma } from "../lib/prisma.js";
-import { getPlayerActivity, } from "../services/eventService.js";
+import { getActivity, } from "../services/eventService.js";
 import { getPlayerById, listOnlinePlayers, listPlayers, listRecentPlayers, } from "../services/playerService.js";
 import { getPlayerStats } from "../services/statsService.js";
 import { toActivityEvent, toPublicOnlinePlayer, toPublicPlayerProfile, toPublicStats, } from "../utils/serializers.js";
@@ -98,7 +98,7 @@ export async function getPlayerStatsHandler(req, res, next) {
         next(error);
     }
 }
-// GET /api/players/:id/activity
+// GET /api/players/:id/activity?limit=10&cursor=ISO
 export async function getPlayerActivityHandler(req, res, next) {
     const id = req.params.id;
     if (!id) {
@@ -106,9 +106,15 @@ export async function getPlayerActivityHandler(req, res, next) {
         return;
     }
     try {
+        const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 10));
+        const cursor = req.query.cursor ? String(req.query.cursor) : undefined;
         const player = await getPlayerById(prisma, id);
-        const events = await getPlayerActivity(prisma, player.id, 50);
-        res.json(events.map(toActivityEvent));
+        const page = await getActivity(prisma, { playerId: player.id }, cursor, limit);
+        res.json({
+            items: page.items.map(toActivityEvent),
+            nextCursor: page.nextCursor,
+            hasMore: page.hasMore,
+        });
     }
     catch (error) {
         next(error);

@@ -10,8 +10,8 @@ export const DIMENSION_LABELS: Record<MinecraftDimension, string> = {
 
 /** Label item yang dilacak (iron_ingot → "Iron Ingot"). */
 export const ITEM_LABELS: Record<string, string> = {
-  iron_ingot: "Iron Ingot",
-  gold_ingot: "Gold Ingot",
+  iron_ingot: "Iron",
+  gold_ingot: "Gold",
   diamond: "Diamond",
   emerald: "Emerald",
 };
@@ -20,9 +20,9 @@ export const ITEM_LABELS: Record<string, string> = {
  *  Role yang tidak dikenal akan memakai fallback "Member". */
 export const ROLE_META: Record<string, { label: string; color: string }> = {
   Member: { label: "Member", color: "bg-slate-600/40 text-slate-300" },
-  VIP: { label: "VIP", color: "bg-amber-500/20 text-amber-300" },
+  Operator: { label: "Operator", color: "bg-red-500/20 text-red-300" },
   Mod: { label: "Mod", color: "bg-blue-500/20 text-blue-300" },
-  Admin: { label: "Admin", color: "bg-red-500/20 text-red-300" },
+  Admin: { label: "Admin", color: "bg-amber-500/20 text-amber-300" },
   Owner: { label: "Owner", color: "bg-purple-500/20 text-purple-300" },
 };
 

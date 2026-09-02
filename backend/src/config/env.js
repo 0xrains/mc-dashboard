@@ -7,7 +7,7 @@ const envSchema = z.object({
     NODE_ENV: z
         .enum(["development", "test", "production"])
         .default("development"),
-    PORT: z.coerce.number().int().min(1).max(65535).default(3001),
+    PORT: z.coerce.number().int().min(1).max(65535).default(3002),
     DATABASE_URL: z.string().min(1, "DATABASE_URL wajib diisi"),
     CORS_ORIGIN: z.string().default("http://localhost:5173"),
     // Pterodactyl (opsional — dashboard tetap jalan tanpa dikonfigurasi)

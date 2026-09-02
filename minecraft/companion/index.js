@@ -3,25 +3,16 @@
 // ---------------------------------------------------------------------
 // Forward event collector (console JSON bridge) dari Bedrock Dedicated
 // Server ke backend dashboard.
-//
 // Dua mode:
 //   1. Mode file (Pterodactyl, DIREKOMENDASIKAN) - tail file log BDS:
 //        LOG_FILE=/var/lib/pterodactyl/volumes/<UUID>/logs/tomodaki-console.log
 //   2. Mode stdin (default) - BDS stdout di-pipe ke sini:
 //        ./bedrock_server | node index.js
-//
-// Konfigurasi via environment ATAU file `.env` di folder script ini.
-// Nilai env yang sudah diset (mis. via PM2 ecosystem) lebih diutamakan.
-// =====================================================================
 
 const path = require("node:path");
 const fs = require("node:fs");
 const readline = require("node:readline");
 
-// ---------------------------------------------------------------------
-// Muat `.env` dari folder script ini (tanpa dependensi eksternal).
-// Tidak menimpa env yang sudah ada (mis. dari PM2 ecosystem).
-// ---------------------------------------------------------------------
 function loadDotEnv() {
   const envPath = path.join(__dirname, ".env");
   if (!fs.existsSync(envPath)) return;
@@ -47,11 +38,7 @@ function loadDotEnv() {
 
 loadDotEnv();
 
-// ---------------------------------------------------------------------
-// Config
-// ---------------------------------------------------------------------
-const BACKEND_URL =
-  process.env.BACKEND_URL || "https://mcapi.rains.my.id/api/minecraft/events";
+const BACKEND_URL = process.env.BACKEND_URL || "";
 const EVENT_SECRET = process.env.EVENT_SECRET || "";
 const LOG_FILE = process.env.LOG_FILE || "";
 const RETRY_DELAY_MS = Number(process.env.RETRY_DELAY_MS || 2000);
@@ -59,11 +46,16 @@ const MAX_RETRIES = Number(process.env.MAX_RETRIES || 5);
 const POLL_INTERVAL_MS = Number(process.env.POLL_INTERVAL_MS || 1000);
 const MAX_QUEUE = Number(process.env.MAX_QUEUE || 2000);
 
+const OWNER_XUIDS = new Set(
+  (process.env.OWNER_XUIDS || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean),
+);
+
 const EVENT_PREFIX = "TOMODAKI_EVENT";
 
-// ---------------------------------------------------------------------
 // Default paths for server.properties & permissions.json
-// ---------------------------------------------------------------------
 function defaultPath(filename) {
   if (!LOG_FILE) return "";
   return path.resolve(path.dirname(LOG_FILE), "..", filename);
@@ -86,18 +78,10 @@ function defaultServerInfoUrl() {
 }
 const SERVER_INFO_URL = defaultServerInfoUrl();
 
-// ---------------------------------------------------------------------
 // Enrichment XUID dari log console BDS.
-//
-// `@minecraft/server` (versi 1.8.x) tidak mengekspos player.xuid, sehingga
-// event dari behavior pack berisi xuid null. Namun BDS sendiri menulis
-// XUID asli di console (line `Player connected`/`Player Spawned`).
-// Kita kumpulkan peta nama -> xuid lalu isikan saat mengirim event.
-// ---------------------------------------------------------------------
 const xuidByName = new Map();
 
 // Peta xuid -> role dari permissions.json (BDS)
-// Contoh: { "2535438742660719": "Operator" }
 const permissionsByXuid = new Map();
 
 const XUID_RE_CONNECTED = /Player connected:\s*(.+?)\s*,\s*xuid:\s*(\d+)/i;
@@ -230,6 +214,15 @@ function handleLine(line) {
     if (event.player && event.player.xuid) {
       const role = permissionsByXuid.get(String(event.player.xuid));
       if (role) event.player.role = role;
+    }
+
+    // Override role "Owner" untuk XUID terdaftar — menang atas permissions.json.
+    if (
+      event.player &&
+      event.player.xuid &&
+      OWNER_XUIDS.has(String(event.player.xuid))
+    ) {
+      event.player.role = "Owner";
     }
 
     enqueue(event);
@@ -370,6 +363,13 @@ function readPermissions() {
 // ---------------------------------------------------------------------
 // Startup
 // ---------------------------------------------------------------------
+if (!BACKEND_URL) {
+  warn(
+    "BACKEND_URL tidak diset — isi di .env (lihat .env.example) lalu jalankan ulang.",
+  );
+  process.exit(1);
+}
+
 log(`Backend: ${BACKEND_URL}`);
 log(`Mode: ${LOG_FILE ? "file" : "stdin"}`);
 if (EVENT_SECRET) {

@@ -64,6 +64,8 @@ export interface ServerStatus {
   difficulty: string | null;
   /** Apakah cheats diizinkan (dari server.properties via companion; opsional). */
   allowCheats?: boolean | null;
+  /** Hari in-game saat ini (dari world.getDay() via behavior pack). */
+  worldDay: number | null;
   players: {
     online: number;
     max: number;
@@ -106,6 +108,9 @@ export interface MinecraftServerInfo {
 export interface OnlinePlayer {
   id: string;
   name: string;
+  role: string;
+  /** UUID avatar dari pool fixed (mc-heads.net). */
+  avatarUuid: string | null;
   /** XUID internal — JANGAN expose ke public API / frontend. */
   xuid: string | null;
   dimension: MinecraftDimension;
@@ -126,6 +131,8 @@ export interface PlayerProfile {
   name: string;
   xuid: string | null;
   role: PlayerRole;
+  /** UUID avatar dari pool fixed (mc-heads.net). */
+  avatarUuid: string | null;
   online: boolean;
   currentDimension: MinecraftDimension;
   firstJoinedAt: string | null;
@@ -188,6 +195,8 @@ export interface PlayerEvent {
 export interface LeaderboardEntry {
   playerId: string;
   name: string;
+  /** UUID avatar dari pool fixed (mc-heads.net). */
+  avatarUuid: string | null;
   rank: number;
   metric: LeaderboardMetric;
   value: number;
@@ -206,6 +215,8 @@ export interface PlayerHistoryPoint {
 /** Event activity lengkap dengan nama player (untuk timeline UI). */
 export interface ActivityEvent extends PlayerEvent {
   playerName: string;
+  /** UUID avatar dari pool fixed (mc-heads.net) — konsisten dengan profil. */
+  avatarUuid: string | null;
 }
 
 /** Hasil pagination daftar player. */

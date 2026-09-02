@@ -27,7 +27,8 @@ model Player {
   id               String    @id @default(cuid())
   xuid             String?   @unique // XUID Minecraft Bedrock (jika tersedia)
   name             String
-  role             String    @default("Member") // Member | VIP | Mod | Admin | Owner
+  role             String    @default("Member") // Member | Operator | Mod | Admin | Owner
+  avatarUuid       String?   // UUID avatar dari pool fixed (mc-heads.net)
   firstJoinedAt    DateTime?
   lastSeenAt       DateTime?
   online           Boolean   @default(false)
@@ -124,4 +125,19 @@ model ProcessedEvent {
   createdAt DateTime @default(now())
 
   @@index([createdAt])
+}
+
+// -----------------------------------------------------------------------------
+// ServerConfig — konfigurasi & versi server terakhir (persist, single row id=1)
+// Disimpan agar gamemode/difficulty/allowCheats/version tetap tampil di
+// dashboard walaupun server Minecraft sedang offline atau backend restart.
+// -----------------------------------------------------------------------------
+model ServerConfig {
+  id          Int      @id @default(1)
+  gamemode    String?
+  difficulty  String?
+  allowCheats Boolean?
+  version     String?
+  worldDay    Int?
+  updatedAt   DateTime @updatedAt
 }

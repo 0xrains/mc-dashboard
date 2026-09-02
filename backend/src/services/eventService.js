@@ -25,7 +25,7 @@ export async function getRecentActivity(client, limit = 20) {
         orderBy: { createdAt: "desc" },
         take: limit,
         include: {
-            player: { select: { name: true } },
+            player: { select: { name: true, avatarUuid: true } },
         },
     });
 }
@@ -38,7 +38,7 @@ export async function getPlayerActivity(client, playerId, limit = 20) {
         orderBy: { createdAt: "desc" },
         take: limit,
         include: {
-            player: { select: { name: true } },
+            player: { select: { name: true, avatarUuid: true } },
         },
     });
 }
@@ -69,7 +69,7 @@ limit = 30) {
         where,
         orderBy: { createdAt: "desc" },
         take: limit + 1,
-        include: { player: { select: { name: true, id: true } } },
+        include: { player: { select: { name: true, id: true, avatarUuid: true } } },
     });
     const hasMore = rows.length > limit;
     const items = rows.slice(0, limit);

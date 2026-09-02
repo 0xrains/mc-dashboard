@@ -2,6 +2,7 @@
 import { broadcaster } from "../socket/broadcaster.js";
 import { handlePlayerDeath, handlePlayerDimensionChange, handlePlayerJoin, handlePlayerLeave, handlePlayerMobKill, handlePlayerSpawn, handleItemCollect, handleXPUpdate, } from "./composite.js";
 import { findOrCreatePlayer, listOnlinePlayers } from "./playerService.js";
+import { updateWorldDay } from "./serverConfigService.js";
 import { toPublicOnlinePlayer } from "../utils/serializers.js";
 // ---------------------------------------------------------------------------
 // Collector Service â€” memproses event dari Minecraft Behavior Pack
@@ -161,6 +162,12 @@ export async function processCollectorEvent(event) {
                 metadata: { itemStatKey: event.itemStatKey ?? "", count: event.count ?? 0 },
                 createdAt: new Date().toISOString(),
             });
+            break;
+        }
+        case "world_day": {
+            // World day bukan event per-player — simpan ke ServerConfig (persist).
+            // Nilai diambil oleh polling /api/server/status berikutnya.
+            await updateWorldDay(event.day);
             break;
         }
         default:
